@@ -78,20 +78,23 @@ export const about = {
 }
 
 export const skills = [
-  { label: 'Flutter', icon: 'flutter' },
-  { label: 'Dart', icon: 'dart' },
-  { label: 'React Native', icon: 'react' },
-  { label: 'Android Native (Kotlin / Java)', icon: 'android' },
-  { label: 'iOS Native (Swift / Objective-C)', icon: 'apple' },
-  { label: 'Web (ReactJS)', icon: 'web' },
-  { label: 'JavaScript / TypeScript', icon: 'javascript' },
-  { label: 'HTML / CSS', icon: 'web' },
-  { label: 'C# Backend (.NET)', icon: 'csharp' },
-  { label: 'REST APIs', icon: 'api' },
-  { label: 'SQL Database', icon: 'database' },
-  { label: 'Firebase', icon: 'firebase' },
-  { label: 'Git', icon: 'git' },
-  { label: 'Agile / Scrum', icon: 'agile' },
+  { label: 'Flutter', icon: 'flutter', category: 'Mobile' },
+  { label: 'React Native', icon: 'react', category: 'Mobile' },
+  { label: 'Android Native (Kotlin / Java)', icon: 'android', category: 'Mobile' },
+  { label: 'iOS Native (Swift / Objective-C)', icon: 'apple', category: 'Mobile' },
+  { label: 'Dart', icon: 'dart', category: 'Mobile' },
+  { label: 'ReactJS', icon: 'react', category: 'Web' },
+  { label: 'JavaScript / TypeScript', icon: 'javascript', category: 'Web' },
+  { label: 'HTML / CSS', icon: 'web', category: 'Web' },
+  { label: 'Node.js', icon: 'nodejs', category: 'Backend' },
+  { label: 'C# Backend (.NET)', icon: 'csharp', category: 'Backend' },
+  { label: 'WebSocket', icon: 'websocket', category: 'Realtime' },
+  { label: 'REST APIs', icon: 'api', category: 'Backend' },
+  { label: 'Firebase', icon: 'firebase', category: 'Cloud' },
+  { label: 'AWS', icon: 'aws', category: 'Cloud' },
+  { label: 'SQL Database', icon: 'database', category: 'Backend' },
+  { label: 'Git', icon: 'git', category: 'Workflow' },
+  { label: 'Agile / Scrum', icon: 'agile', category: 'Workflow' },
 ]
 
 export const experience = [
@@ -160,9 +163,18 @@ export const projects = [
   {
     id: 'medpro',
     title: 'MedPro',
+    role: 'Lead Mobile Developer',
+    impact: '3 Hospital Apps · Google Play & App Store',
+    category: 'Mobile',
+    deviceType: 'mobile',
     featured: true,
     description:
       'Healthcare booking apps for hospitals and clinics (BV Mắt, UMC, UMC2). Cross-platform screens with Dart and BLoC, REST APIs (JWT auth), Firebase, FCM push — released on Google Play and the App Store.',
+    highlights: [
+      'Shipped & maintained 3 hospital apps (BV Mắt, UMC, UMC2) on Google Play & App Store',
+      'Built end-to-end appointment booking, JWT auth, and FCM push notification flows',
+      'Designed accessibility-focused medical UX using Dart & BLoC state management',
+    ],
     tags: ['Flutter', 'Healthcare', 'Dart', 'BLoC'],
     googlePlayUrl:
       'https://play.google.com/store/apps/details?id=vn.com.medpro&hl=vi',
@@ -173,8 +185,17 @@ export const projects = [
   {
     id: 'pakyawkalabaw',
     title: 'PakyawKalabaw',
+    role: 'Full-Stack Mobile Engineer',
+    impact: 'Live Dispatch · Flutter + C# + ReactJS',
+    category: 'E-Commerce & Logistics',
+    deviceType: 'mobile',
     description:
       'Logistics app for contractors and clients in the Philippines. Flutter mobile flows with Google Maps SDK; C# REST APIs and ReactJS admin dashboard for dispatch and order management.',
+    highlights: [
+      'Integrated Google Maps SDK for live contractor dispatch & route tracking',
+      'Connected Flutter mobile client to C# (.NET) REST APIs and ReactJS admin portal',
+      'Published production Android build on Google Play for Philippine logistics ops',
+    ],
     tags: ['Flutter', 'C#', 'ReactJS', 'Philippines'],
     images: pakyawImages,
     autoSlide: true,
@@ -185,8 +206,17 @@ export const projects = [
   {
     id: 'bringhacks',
     title: 'BringHacks',
+    role: 'Mobile Engineer',
+    impact: 'Consumer iOS & Android · Firebase + REST',
+    category: 'Mobile',
+    deviceType: 'mobile',
     description:
       'Consumer tips and quotes app on Android and iOS. Flutter with Firebase/REST APIs and BLoC/Riverpod; React admin companion for content management.',
+    highlights: [
+      'Built cross-platform iOS & Android consumer experience with BLoC & Riverpod',
+      'Integrated Firebase & REST content feeds synced with a React admin companion',
+      'Refined widget-level animations and store-ready release builds',
+    ],
     tags: ['Flutter', 'Firebase', 'Consumer'],
     images: bringhacksImages,
     autoSlide: true,
@@ -194,18 +224,36 @@ export const projects = [
   {
     id: 'olivia',
     title: 'Olivia',
+    role: 'Mobile & AI Integration Engineer',
+    impact: 'Live 3D Avatar · OpenAI & WebSocket',
+    category: 'AI & Real-Time',
+    deviceType: 'browser',
     featured: true,
     description:
       'AI-powered 3D conversation and chat/video mobile product. Flutter UI for avatar sessions with Riverpod/BLoC, OpenAI/LLM pipelines, and REST/WebSocket event handling for live sessions.',
+    highlights: [
+      'Engineered real-time 3D avatar conversation UI with Riverpod & BLoC',
+      'Connected OpenAI/LLM streaming pipelines over WebSocket & REST event streams',
+      'Built low-latency chat/video session controls for interactive AI dialogue',
+    ],
     tags: ['Flutter', 'Riverpod', 'LLM', '3D'],
     youtubeUrl: 'https://www.youtube.com/watch?v=9GeXwjuslnQ',
   },
   {
     id: 'hlmart',
     title: 'HL Mart',
+    role: 'Mobile Developer',
+    impact: 'Full Catalog & Checkout · WooCommerce API',
+    category: 'E-Commerce & Logistics',
+    deviceType: 'mobile',
     featured: true,
     description:
       'E-commerce mobile app for catalog browsing and online orders. Catalog, cart, and checkout flows with go_router navigation and WooCommerce REST API integration.',
+    highlights: [
+      'Implemented deep-linkable catalog, cart & checkout flows with go_router',
+      'Integrated WooCommerce REST APIs for real-time inventory and order sync',
+      'Delivered responsive mobile shopping UX tuned for fast browsing',
+    ],
     tags: ['Flutter', 'E-commerce', 'Dart', 'WooCommerce'],
     images: hlmartImages,
     autoSlide: true,
@@ -214,9 +262,18 @@ export const projects = [
   {
     id: 'beam',
     title: 'Beam',
+    role: 'Mobile Engineer (WebRTC)',
+    impact: 'Real-Time Voice & Video · Platform Channels',
+    category: 'AI & Real-Time',
+    deviceType: 'browser',
     featured: true,
     description:
       'Real-time voice and video calling platform. Production calling UI with flutter_webrtc via platform channels, REST/streaming/signaling services, and cross-platform reliability fixes.',
+    highlights: [
+      'Built production voice & video calling UI with flutter_webrtc & platform channels',
+      'Configured native iOS/Android WebRTC packaging and build pipelines',
+      'Stabilized signaling & streaming reliability across mobile network transitions',
+    ],
     tags: ['Flutter', 'flutter_webrtc', 'Real-time'],
     liveUrl: 'https://beings.com/',
   },

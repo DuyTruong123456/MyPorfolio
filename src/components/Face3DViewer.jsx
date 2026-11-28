@@ -72,11 +72,88 @@ function prepareMeshes(model) {
   return meshCount
 }
 
-function applyPortraitMaterials(model, colorMap) {
+function applyPortraitMaterials(
+  model,
+  colorMap,
+  mouthUniform,
+  finalCenterUniform,
+  finalSizeUniform,
+) {
   const material = new THREE.MeshLambertMaterial({
     map: colorMap,
     color: 0xffffff,
   })
+
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uMouthOpen = mouthUniform
+    shader.uniforms.uFinalCenter = finalCenterUniform
+    shader.uniforms.uFinalSize = finalSizeUniform
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `
+        #include <common>
+        uniform float uMouthOpen;
+        uniform vec3 uFinalCenter;
+        uniform vec3 uFinalSize;
+        varying vec3 vNormPos;
+        `,
+      )
+      .replace(
+        '#include <project_vertex>',
+        /* glsl */ `
+        vec4 wp = modelMatrix * vec4(transformed, 1.0);
+        vec3 normPos = (wp.xyz - uFinalCenter) / max(uFinalSize, vec3(0.001));
+        vNormPos = normPos;
+
+        vec3 worldDelta = vec3(0.0);
+        if (uMouthOpen > 0.001) {
+          float frontMask = smoothstep(0.0, 0.14, normPos.z);
+          float xLip = exp(-pow(normPos.x / 0.095, 2.0));
+          float mouthY = 0.075;
+
+          float upperLip = exp(-pow((normPos.y - (mouthY + 0.022)) / 0.022, 2.0));
+          float lowerLip = exp(-pow((normPos.y - (mouthY - 0.024)) / 0.036, 2.0));
+          float jawSoft = exp(-pow((normPos.y - (mouthY - 0.075)) / 0.055, 2.0)) *
+                          exp(-pow(normPos.x / 0.13, 2.0));
+
+          float lift = upperLip * xLip * frontMask * 0.009 * uMouthOpen;
+          float drop = (lowerLip * xLip * 0.030 + jawSoft * 0.016) * frontMask * uMouthOpen;
+
+          worldDelta.y = (lift - drop) * uFinalSize.y;
+          worldDelta.z = -lowerLip * xLip * frontMask * 0.012 * uMouthOpen * uFinalSize.z;
+        }
+
+        vec4 mvPosition = viewMatrix * vec4(wp.xyz + worldDelta, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        `,
+      )
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `
+        #include <common>
+        uniform float uMouthOpen;
+        varying vec3 vNormPos;
+        `,
+      )
+      .replace(
+        '#include <map_fragment>',
+        /* glsl */ `
+        #include <map_fragment>
+        if (uMouthOpen > 0.01) {
+          float front = smoothstep(0.02, 0.15, vNormPos.z);
+          float slitX = exp(-pow(vNormPos.x / 0.072, 2.0));
+          float slitH = 0.007 + 0.022 * uMouthOpen;
+          float slitY = exp(-pow((vNormPos.y - 0.068) / slitH, 2.0));
+          float cavity = clamp(front * slitX * slitY * uMouthOpen * 1.25, 0.0, 0.92);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.04, 0.012, 0.018), cavity);
+        }
+        `,
+      )
+  }
 
   model.traverse((child) => {
     if (!child.isMesh) return
@@ -102,7 +179,12 @@ function disposeModel(obj) {
   materials.forEach((m) => m.dispose?.())
 }
 
-export default function Face3DViewer({ className = '' }) {
+export default function Face3DViewer({
+  className = '',
+  compact = false,
+  externalMouthRef = null,
+  externalSpeakingRef = null,
+}) {
   const mountRef = useRef(null)
   const [status, setStatus] = useState('Loading 3D face...')
 
@@ -113,6 +195,9 @@ export default function Face3DViewer({ className = '' }) {
     let disposed = false
     let raf = 0
     let model = null
+    const mouthUniform = { value: 0 }
+    const modelCenterUniform = { value: new THREE.Vector3() }
+    const modelSizeUniform = { value: new THREE.Vector3(1, 1, 1) }
 
     const scene = new THREE.Scene()
 
@@ -137,12 +222,7 @@ export default function Face3DViewer({ className = '' }) {
     controls.enablePan = false
     controls.minDistance = 0.5
     controls.maxDistance = 12
-
-    const prefersReducedMotion = window.matchMedia?.(
-      '(prefers-reduced-motion: reduce)',
-    )?.matches
-    controls.autoRotate = !prefersReducedMotion
-    controls.autoRotateSpeed = 1.2
+    controls.autoRotate = false
 
     // Soft studio lighting (similar to Meshy preview — no harsh specular).
     scene.add(new THREE.HemisphereLight(0xfff6ee, 0x1a2430, 1.35))
@@ -193,15 +273,26 @@ export default function Face3DViewer({ className = '' }) {
         const meshCount = prepareMeshes(loaded)
         if (meshCount === 0) throw new Error('FBX contains no meshes')
 
-        applyPortraitMaterials(loaded, colorMap)
-
         const box = new THREE.Box3().setFromObject(loaded)
         const center = box.getCenter(new THREE.Vector3())
-        loaded.position.sub(center)
-
         const size = box.getSize(new THREE.Vector3())
         const maxDim = Math.max(size.x, size.y, size.z, 0.001)
+
+        loaded.position.sub(center)
         loaded.scale.setScalar(1.75 / maxDim)
+        loaded.updateMatrixWorld(true)
+
+        const finalBox = new THREE.Box3().setFromObject(loaded)
+        modelCenterUniform.value.copy(finalBox.getCenter(new THREE.Vector3()))
+        modelSizeUniform.value.copy(finalBox.getSize(new THREE.Vector3()))
+
+        applyPortraitMaterials(
+          loaded,
+          colorMap,
+          mouthUniform,
+          modelCenterUniform,
+          modelSizeUniform,
+        )
 
         model = loaded
         scene.add(model)
@@ -219,6 +310,21 @@ export default function Face3DViewer({ className = '' }) {
 
     const animate = () => {
       if (disposed) return
+
+      const targetMouth = externalMouthRef?.current ?? 0
+      const speakingNow = externalSpeakingRef?.current ?? false
+
+      // Smooth lip-sync interpolation + subtle head nod while speaking
+      mouthUniform.value += (targetMouth - mouthUniform.value) * 0.28
+
+      if (model) {
+        const targetNod = speakingNow
+          ? Math.sin(performance.now() * 0.006) * 0.035 +
+            mouthUniform.value * 0.03
+          : 0
+        model.rotation.x += (targetNod - model.rotation.x) * 0.12
+      }
+
       controls.update()
       renderer.render(scene, camera)
       raf = requestAnimationFrame(animate)
@@ -241,17 +347,19 @@ export default function Face3DViewer({ className = '' }) {
       renderer.dispose()
       renderer.domElement.remove()
     }
-  }, [])
+  }, [externalMouthRef, externalSpeakingRef])
 
   return (
     <div
-      className={`face-viewer${className ? ` ${className}` : ''}`}
+      className={`face-viewer${compact ? ' face-viewer--compact' : ''}${className ? ` ${className}` : ''}`}
       aria-label="Interactive 3D portrait"
     >
       <div ref={mountRef} className="face-viewer__canvas" />
-      <div className="face-viewer__status" role="status" aria-live="polite">
-        {status}
-      </div>
+      {!compact && (
+        <div className="face-viewer__status" role="status" aria-live="polite">
+          {status}
+        </div>
+      )}
     </div>
   )
 }

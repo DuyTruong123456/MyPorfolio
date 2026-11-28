@@ -118,8 +118,18 @@ export default function ImageSlider({
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setPaused(false)
       }}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowRight') goNext()
+        else if (e.key === 'ArrowLeft') goPrev()
+      }}
+      tabIndex={imageCount > 1 ? 0 : undefined}
     >
       <div className="image-slider__viewport">
+        {imageCount > 1 && (
+          <span className="image-slider__counter" aria-hidden="true">
+            {activeIndex + 1} / {imageCount}
+          </span>
+        )}
         <div
           ref={trackRef}
           className={`image-slider__track ${instant ? 'image-slider__track--instant' : ''}`}
