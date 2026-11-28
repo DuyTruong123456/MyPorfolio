@@ -78,20 +78,23 @@ export const about = {
 }
 
 export const skills = [
-  { label: 'Flutter', icon: 'flutter' },
-  { label: 'Dart', icon: 'dart' },
-  { label: 'React Native', icon: 'react' },
-  { label: 'Android Native (Kotlin / Java)', icon: 'android' },
-  { label: 'iOS Native (Swift / Objective-C)', icon: 'apple' },
-  { label: 'Web (ReactJS)', icon: 'web' },
-  { label: 'JavaScript / TypeScript', icon: 'javascript' },
-  { label: 'HTML / CSS', icon: 'web' },
-  { label: 'C# Backend (.NET)', icon: 'csharp' },
-  { label: 'REST APIs', icon: 'api' },
-  { label: 'SQL Database', icon: 'database' },
-  { label: 'Firebase', icon: 'firebase' },
-  { label: 'Git', icon: 'git' },
-  { label: 'Agile / Scrum', icon: 'agile' },
+  { label: 'Flutter', icon: 'flutter', category: 'Mobile' },
+  { label: 'React Native', icon: 'react', category: 'Mobile' },
+  { label: 'Android Native (Kotlin / Java)', icon: 'android', category: 'Mobile' },
+  { label: 'iOS Native (Swift / Objective-C)', icon: 'apple', category: 'Mobile' },
+  { label: 'Dart', icon: 'dart', category: 'Mobile' },
+  { label: 'ReactJS', icon: 'react', category: 'Web' },
+  { label: 'JavaScript / TypeScript', icon: 'javascript', category: 'Web' },
+  { label: 'HTML / CSS', icon: 'web', category: 'Web' },
+  { label: 'Node.js', icon: 'nodejs', category: 'Backend' },
+  { label: 'C# Backend (.NET)', icon: 'csharp', category: 'Backend' },
+  { label: 'WebSocket', icon: 'websocket', category: 'Realtime' },
+  { label: 'REST APIs', icon: 'api', category: 'Backend' },
+  { label: 'Firebase', icon: 'firebase', category: 'Cloud' },
+  { label: 'AWS', icon: 'aws', category: 'Cloud' },
+  { label: 'SQL Database', icon: 'database', category: 'Backend' },
+  { label: 'Git', icon: 'git', category: 'Workflow' },
+  { label: 'Agile / Scrum', icon: 'agile', category: 'Workflow' },
 ]
 
 export const experience = [
@@ -160,6 +163,7 @@ export const projects = [
   {
     id: 'medpro',
     title: 'MedPro',
+    deviceType: 'mobile',
     featured: true,
     description:
       'Healthcare booking apps for hospitals and clinics (BV Mắt, UMC, UMC2). Cross-platform screens with Dart and BLoC, REST APIs (JWT auth), Firebase, FCM push — released on Google Play and the App Store.',
@@ -173,6 +177,7 @@ export const projects = [
   {
     id: 'pakyawkalabaw',
     title: 'PakyawKalabaw',
+    deviceType: 'mobile',
     description:
       'Logistics app for contractors and clients in the Philippines. Flutter mobile flows with Google Maps SDK; C# REST APIs and ReactJS admin dashboard for dispatch and order management.',
     tags: ['Flutter', 'C#', 'ReactJS', 'Philippines'],
@@ -185,6 +190,7 @@ export const projects = [
   {
     id: 'bringhacks',
     title: 'BringHacks',
+    deviceType: 'mobile',
     description:
       'Consumer tips and quotes app on Android and iOS. Flutter with Firebase/REST APIs and BLoC/Riverpod; React admin companion for content management.',
     tags: ['Flutter', 'Firebase', 'Consumer'],
@@ -194,6 +200,7 @@ export const projects = [
   {
     id: 'olivia',
     title: 'Olivia',
+    deviceType: 'browser',
     featured: true,
     description:
       'AI-powered 3D conversation and chat/video mobile product. Flutter UI for avatar sessions with Riverpod/BLoC, OpenAI/LLM pipelines, and REST/WebSocket event handling for live sessions.',
@@ -203,6 +210,7 @@ export const projects = [
   {
     id: 'hlmart',
     title: 'HL Mart',
+    deviceType: 'mobile',
     featured: true,
     description:
       'E-commerce mobile app for catalog browsing and online orders. Catalog, cart, and checkout flows with go_router navigation and WooCommerce REST API integration.',
@@ -214,6 +222,7 @@ export const projects = [
   {
     id: 'beam',
     title: 'Beam',
+    deviceType: 'browser',
     featured: true,
     description:
       'Real-time voice and video calling platform. Production calling UI with flutter_webrtc via platform channels, REST/streaming/signaling services, and cross-platform reliability fixes.',

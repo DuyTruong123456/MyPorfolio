@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { fadeUpItem } from '../utils/motion'
+import { fadeUpItem, kineticTitle } from '../utils/motion'
 
 export default function SectionTitle({ id, label, title }) {
   return (
@@ -7,7 +7,7 @@ export default function SectionTitle({ id, label, title }) {
       <motion.span className="section-label" variants={fadeUpItem}>
         {label}
       </motion.span>
-      <motion.h2 variants={fadeUpItem}>{title}</motion.h2>
+      <motion.h2 variants={kineticTitle}>{title}</motion.h2>
     </motion.div>
   )
 }

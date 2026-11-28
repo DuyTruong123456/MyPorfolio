@@ -1,4 +1,6 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import Navbar from './components/Navbar'
 import Hero from './components/Hero'
 import About from './components/About'
@@ -8,20 +10,102 @@ import Projects from './components/Projects'
 import Contact from './components/Contact'
 import Footer from './components/Footer'
 import PortfolioChat from './components/PortfolioChat'
+import LiquidChromeCanvas from './components/LiquidChromeCanvas'
 import { allProjectGalleryImages } from './data/portfolio'
 import { preloadImages } from './utils/imagePreload'
 
+gsap.registerPlugin(ScrollTrigger)
+
 function App() {
+  const shellRef = useRef(null)
+  const scrollProgressRef = useRef(0)
+  const scrollVelocityRef = useRef(0)
+
   useEffect(() => {
     preloadImages(allProjectGalleryImages)
   }, [])
 
+  useEffect(() => {
+    const shell = shellRef.current
+    if (!shell) return undefined
+
+    const ctx = gsap.context(() => {
+      // Morph liquid chrome metaballs into flowing particles & capture scroll velocity
+      ScrollTrigger.create({
+        trigger: '#home',
+        start: 'top top',
+        end: 'bottom+=45% top',
+        scrub: true,
+        onUpdate: (self) => {
+          scrollProgressRef.current = self.progress
+          scrollVelocityRef.current = Math.max(
+            -1,
+            Math.min(1, self.getVelocity() / 1800),
+          )
+        },
+      })
+
+      // Subtle hero-to-about cinematic parallax glide
+      gsap.to('.hero__layout', {
+        y: -48,
+        opacity: 0.25,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: '#home',
+          start: 'top top',
+          end: 'bottom top',
+          scrub: 0.5,
+        },
+      })
+
+      // Gradual ambient lighting shift across sections
+      const paletteStops = [
+        {
+          trigger: '#about',
+          hue1: 'rgba(110, 195, 255, 0.2)',
+          hue2: 'rgba(148, 120, 255, 0.16)',
+        },
+        {
+          trigger: '#projects',
+          hue1: 'rgba(138, 165, 255, 0.2)',
+          hue2: 'rgba(94, 242, 198, 0.14)',
+        },
+        {
+          trigger: '#contact',
+          hue1: 'rgba(124, 232, 255, 0.22)',
+          hue2: 'rgba(190, 155, 255, 0.18)',
+        },
+      ]
+
+      paletteStops.forEach(({ trigger, hue1, hue2 }) => {
+        const el = document.querySelector(trigger)
+        if (!el) return
+        ScrollTrigger.create({
+          trigger: el,
+          start: 'top 60%',
+          end: 'bottom 40%',
+          onEnter: () => {
+            shell.style.setProperty('--ambient-hue-1', hue1)
+            shell.style.setProperty('--ambient-hue-2', hue2)
+          },
+          onEnterBack: () => {
+            shell.style.setProperty('--ambient-hue-1', hue1)
+            shell.style.setProperty('--ambient-hue-2', hue2)
+          },
+        })
+      })
+    }, shell)
+
+    return () => ctx.revert()
+  }, [])
+
   return (
-    <div className="app-shell">
-      <div className="app-ambient" aria-hidden="true">
-        <span className="app-ambient__orb app-ambient__orb--one" />
-        <span className="app-ambient__orb app-ambient__orb--two" />
-        <span className="app-ambient__orb app-ambient__orb--three" />
+    <div className="app-shell" ref={shellRef}>
+      <div className="liquid-chrome-backdrop" aria-hidden="true">
+        <LiquidChromeCanvas
+          scrollProgressRef={scrollProgressRef}
+          scrollVelocityRef={scrollVelocityRef}
+        />
       </div>
       <Navbar />
       <main>

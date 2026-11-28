@@ -1,19 +1,19 @@
-export const viewportOnce = { once: true, amount: 0.25 }
+export const viewportOnce = { once: true, amount: 0.18 }
 
 export const smoothSpring = {
   type: 'spring',
-  stiffness: 120,
-  damping: 20,
-  mass: 0.7,
+  stiffness: 110,
+  damping: 22,
+  mass: 0.75,
 }
 
 export const sectionReveal = {
-  hidden: { opacity: 0, y: 44, filter: 'blur(10px)' },
+  hidden: { opacity: 0, y: 40, filter: 'blur(12px)' },
   visible: {
     opacity: 1,
     y: 0,
     filter: 'blur(0px)',
-    transition: { ...smoothSpring, duration: 0.8 },
+    transition: { duration: 0.85, ease: [0.22, 1, 0.36, 1] },
   },
 }
 
@@ -21,24 +21,36 @@ export const staggerContainer = {
   hidden: {},
   visible: {
     transition: {
-      staggerChildren: 0.08,
-      delayChildren: 0.12,
+      staggerChildren: 0.07,
+      delayChildren: 0.08,
     },
   },
 }
 
 export const fadeUpItem = {
-  hidden: { opacity: 0, y: 26 },
+  hidden: { opacity: 0, y: 24, filter: 'blur(6px)' },
   visible: {
     opacity: 1,
     y: 0,
-    transition: { ...smoothSpring, duration: 0.65 },
+    filter: 'blur(0px)',
+    transition: { duration: 0.65, ease: [0.22, 1, 0.36, 1] },
+  },
+}
+
+export const kineticTitle = {
+  hidden: { opacity: 0, y: 32, letterSpacing: '0.02em', filter: 'blur(8px)' },
+  visible: {
+    opacity: 1,
+    y: 0,
+    letterSpacing: '-0.03em',
+    filter: 'blur(0px)',
+    transition: { duration: 0.9, ease: [0.16, 1, 0.3, 1] },
   },
 }
 
 export const floatLoop = {
-  y: [0, -8, 0, 7, 0],
-  rotate: [0, 0.4, 0, -0.4, 0],
+  y: [0, -8, 0, 6, 0],
+  rotate: [0, 0.35, 0, -0.35, 0],
   transition: {
     duration: 9,
     repeat: Infinity,
