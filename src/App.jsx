@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import Navbar from './components/Navbar'
@@ -9,10 +9,13 @@ import Experience from './components/Experience'
 import Projects from './components/Projects'
 import Contact from './components/Contact'
 import Footer from './components/Footer'
-import PortfolioChat from './components/PortfolioChat'
 import LiquidChromeCanvas from './components/LiquidChromeCanvas'
+import LiquidCursor from './components/LiquidCursor'
+import CommandPalette from './components/CommandPalette'
 import { allProjectGalleryImages } from './data/portfolio'
 import { preloadImages } from './utils/imagePreload'
+
+const PortfolioChat = lazy(() => import('./components/PortfolioChat'))
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -20,9 +23,21 @@ function App() {
   const shellRef = useRef(null)
   const scrollProgressRef = useRef(0)
   const scrollVelocityRef = useRef(0)
+  const [cmdOpen, setCmdOpen] = useState(false)
 
   useEffect(() => {
     preloadImages(allProjectGalleryImages)
+  }, [])
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setCmdOpen((open) => !open)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
   useEffect(() => {
@@ -107,7 +122,8 @@ function App() {
           scrollVelocityRef={scrollVelocityRef}
         />
       </div>
-      <Navbar />
+      <LiquidCursor />
+      <Navbar onOpenCommandPalette={() => setCmdOpen(true)} />
       <main>
         <Hero />
         <About />
@@ -117,7 +133,10 @@ function App() {
         <Contact />
       </main>
       <Footer />
-      <PortfolioChat />
+      <Suspense fallback={null}>
+        <PortfolioChat />
+      </Suspense>
+      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
     </div>
   )
 }

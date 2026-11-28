@@ -1,6 +1,11 @@
-import { useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { site } from '../data/portfolio'
-import { motion, useMotionValue, useSpring } from 'framer-motion'
+import {
+  AnimatePresence,
+  motion,
+  useMotionValue,
+  useSpring,
+} from 'framer-motion'
 import {
   fadeUpItem,
   floatLoop,
@@ -9,14 +14,51 @@ import {
 } from '../utils/motion'
 import MagneticButton from './MagneticButton'
 import GlassPanel from './GlassPanel'
-import Face3DViewer from './Face3DViewer'
+
+const Face3DViewer = lazy(() => import('./Face3DViewer'))
+
+const ROLES = [
+  'Mobile & Full-Stack Engineer',
+  'Flutter & Cross-Platform Specialist',
+  'Real-Time & AI Product Builder',
+]
+
+function getHcmcTime() {
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date())
+  } catch {
+    return ''
+  }
+}
 
 export default function Hero() {
   const cardRef = useRef(null)
+  const [roleIndex, setRoleIndex] = useState(0)
+  const [localTime, setLocalTime] = useState(getHcmcTime)
+
   const tiltX = useMotionValue(0)
   const tiltY = useMotionValue(0)
   const springTiltX = useSpring(tiltX, { stiffness: 180, damping: 20 })
   const springTiltY = useSpring(tiltY, { stiffness: 180, damping: 20 })
+
+  useEffect(() => {
+    const roleTimer = window.setInterval(() => {
+      setRoleIndex((i) => (i + 1) % ROLES.length)
+    }, 3400)
+    const clockTimer = window.setInterval(() => {
+      setLocalTime(getHcmcTime())
+    }, 30000)
+
+    return () => {
+      window.clearInterval(roleTimer)
+      window.clearInterval(clockTimer)
+    }
+  }, [])
 
   const handleCardMove = (e) => {
     const node = cardRef.current
@@ -45,7 +87,10 @@ export default function Hero() {
           <motion.div variants={fadeUpItem}>
             <GlassPanel className="hero__status">
               <span className="hero__status-dot" aria-hidden="true" />
-              <span>{site.location} · Available for select roles</span>
+              <span>
+                {site.location}
+                {localTime ? ` · ${localTime} ICT` : ''} · Available
+              </span>
             </GlassPanel>
           </motion.div>
 
@@ -53,9 +98,21 @@ export default function Hero() {
             {site.name}
           </motion.h1>
 
-          <motion.h2 className="hero__title" variants={fadeUpItem}>
-            {site.title} · Mobile &amp; Full-Stack Engineer
-          </motion.h2>
+          <motion.div className="hero__title-wrap" variants={fadeUpItem}>
+            <span className="hero__title-prefix">{site.title} ·</span>
+            <AnimatePresence mode="wait">
+              <motion.span
+                key={ROLES[roleIndex]}
+                className="hero__title-rotator"
+                initial={{ opacity: 0, y: 10, filter: 'blur(4px)' }}
+                animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                exit={{ opacity: 0, y: -10, filter: 'blur(4px)' }}
+                transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+              >
+                {ROLES[roleIndex]}
+              </motion.span>
+            </AnimatePresence>
+          </motion.div>
 
           <motion.p className="hero__tagline" variants={fadeUpItem}>
             {site.tagline}
@@ -71,7 +128,7 @@ export default function Hero() {
           </motion.div>
 
           <motion.p className="hero__hint" variants={fadeUpItem}>
-            ✦ Move cursor or click anywhere to disturb the liquid chrome
+            ✦ Move cursor or click anywhere to ripple liquid chrome · Press ⌘K
           </motion.p>
         </motion.div>
 
@@ -98,8 +155,14 @@ export default function Hero() {
                   height={420}
                 />
               </motion.div>
-              <div className="hero__face-wrap">
-                <Face3DViewer className="face-viewer--hero" />
+              <div className="hero__face-wrap" data-cursor="Drag 3D">
+                <Suspense
+                  fallback={
+                    <div className="face-viewer__fallback">Loading 3D…</div>
+                  }
+                >
+                  <Face3DViewer className="face-viewer--hero" />
+                </Suspense>
               </div>
             </div>
             <div className="hero__portrait-caption">

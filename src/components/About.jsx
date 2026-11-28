@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { about, site } from '../data/portfolio'
 import SectionTitle from './SectionTitle'
 import GlassPanel from './GlassPanel'
-import Face3DViewer from './Face3DViewer'
 import { animate, motion, useInView } from 'framer-motion'
 import {
   fadeUpItem,
@@ -10,6 +9,23 @@ import {
   staggerContainer,
   viewportOnce,
 } from '../utils/motion'
+
+const Face3DViewer = lazy(() => import('./Face3DViewer'))
+
+const PILLARS = [
+  {
+    title: 'Cross-Platform UI',
+    detail: 'Flutter, React Native & native iOS/Android bridges',
+  },
+  {
+    title: 'Real-Time & AI',
+    detail: 'WebRTC calling, WebSockets & LLM avatar streams',
+  },
+  {
+    title: 'Store Releases',
+    detail: 'End-to-end App Store & Google Play delivery',
+  },
+]
 
 function AnimatedStatValue({ value }) {
   const ref = useRef(null)
@@ -31,7 +47,11 @@ function AnimatedStatValue({ value }) {
     return () => controls.stop()
   }, [inView, value]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <span ref={ref} className="about__stat-value">{match ? display : value}</span>
+  return (
+    <span ref={ref} className="about__stat-value">
+      {match ? display : value}
+    </span>
+  )
 }
 
 export default function About() {
@@ -52,8 +72,8 @@ export default function About() {
           title="Engineering fluid mobile & full-stack products"
         />
 
-        <div className="about__grid">
-          <motion.div variants={fadeUpItem}>
+        <div className="about__bento">
+          <motion.div variants={fadeUpItem} className="about__bento-media">
             <GlassPanel className="about__media-card">
               <div className="about__media-tabs" role="tablist">
                 <button
@@ -86,13 +106,19 @@ export default function About() {
                     height={360}
                   />
                 ) : (
-                  <Face3DViewer className="face-viewer--hero" />
+                  <Suspense
+                    fallback={
+                      <div className="face-viewer__fallback">Loading 3D…</div>
+                    }
+                  >
+                    <Face3DViewer className="face-viewer--hero" />
+                  </Suspense>
                 )}
               </div>
             </GlassPanel>
           </motion.div>
 
-          <motion.div variants={fadeUpItem}>
+          <motion.div variants={fadeUpItem} className="about__bento-main">
             <GlassPanel className="about__content-card">
               {about.paragraphs.map((text) => (
                 <p key={text.slice(0, 32)}>{text}</p>
@@ -103,6 +129,18 @@ export default function About() {
                   <li key={item.label} className="about__stat">
                     <AnimatedStatValue value={item.value} />
                     <span className="about__stat-label">{item.label}</span>
+                  </li>
+                ))}
+              </ul>
+            </GlassPanel>
+
+            <GlassPanel className="about__pillars-card">
+              <span className="about__pillars-label">Core Architecture Pillars</span>
+              <ul className="about__pillars-grid">
+                {PILLARS.map((pillar) => (
+                  <li key={pillar.title} className="about__pillar">
+                    <strong>{pillar.title}</strong>
+                    <span>{pillar.detail}</span>
                   </li>
                 ))}
               </ul>

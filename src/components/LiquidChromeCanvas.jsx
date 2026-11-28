@@ -41,9 +41,13 @@ const FRAGMENT_SHADER = /* glsl */ `
     float scrollSpread = uScroll * 2.4;
     float scaleFade = clamp(1.0 - uScroll * 0.65, 0.2, 1.0);
 
-    // Primary hero cluster positioned slightly right on desktop, centered on mobile
+    // Primary hero cluster positioned slightly right on desktop, framed upper-right on mobile
     float aspect = uResolution.x / max(uResolution.y, 1.0);
-    vec3 clusterOffset = vec3(aspect > 1.1 ? 0.42 : 0.0, -uScroll * 0.35, 0.0);
+    vec3 clusterOffset = vec3(
+      aspect > 1.1 ? 0.42 : 0.35,
+      (aspect > 1.1 ? 0.0 : 0.42) - uScroll * 0.35,
+      0.0
+    );
 
     vec3 c1 = clusterOffset + vec3(
       sin(t * 0.55) * 0.48 - scrollSpread * 0.45,

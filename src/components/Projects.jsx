@@ -1,6 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
-import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { projects } from '../data/portfolio'
 import SectionTitle from './SectionTitle'
 import YouTubeEmbed from './YouTubeEmbed'
@@ -15,8 +13,6 @@ import {
   viewportOnce,
 } from '../utils/motion'
 
-gsap.registerPlugin(ScrollTrigger)
-
 function DeviceTilt({ className = '', children }) {
   const ref = useRef(null)
   const rx = useMotionValue(0)
@@ -30,8 +26,8 @@ function DeviceTilt({ className = '', children }) {
     const rect = node.getBoundingClientRect()
     const px = (e.clientX - rect.left) / Math.max(rect.width, 1)
     const py = (e.clientY - rect.top) / Math.max(rect.height, 1)
-    ry.set((px - 0.5) * 14)
-    rx.set(-(py - 0.5) * 14)
+    ry.set((px - 0.5) * 12)
+    rx.set(-(py - 0.5) * 12)
     node.style.setProperty('--gx', `${px * 100}%`)
     node.style.setProperty('--gy', `${py * 100}%`)
   }
@@ -154,6 +150,41 @@ function MobileDeviceMockup({ project }) {
   )
 }
 
+function BeamWebRTCStage() {
+  return (
+    <div className="beam-stage">
+      <div className="beam-stage__status">
+        <span className="beam-stage__dot" aria-hidden="true" />
+        <span>WebRTC Mesh · 24ms RTT · HD Audio/Video</span>
+      </div>
+      <div className="beam-stage__nodes">
+        <div className="beam-stage__tile">
+          <span className="beam-stage__avatar">DT</span>
+          <small>Host · iOS / Android</small>
+        </div>
+        <div className="beam-stage__signal" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <i />
+          <i />
+        </div>
+        <div className="beam-stage__tile">
+          <span className="beam-stage__avatar beam-stage__avatar--peer">
+            UX
+          </span>
+          <small>Peer · Platform Channel</small>
+        </div>
+      </div>
+      <div className="beam-stage__metrics">
+        <span>ICE Connected</span>
+        <span>DTLS-SRTP</span>
+        <span>Signaling Live</span>
+      </div>
+    </div>
+  )
+}
+
 function BrowserDeviceMockup({ project }) {
   const displayUrl =
     project.liveUrl || project.webPreviewUrl || project.youtubeUrl || 'app.preview'
@@ -180,21 +211,13 @@ function BrowserDeviceMockup({ project }) {
           title={`${project.title} website preview`}
         />
       ) : (
-        <div className="mockup-browser__stage">
-          <span className="mockup-browser__pulse">
-            <i aria-hidden="true" /> Real-time WebRTC &amp; Signaling Platform
-          </span>
-          <p>
-            Cross-platform voice, video, and live streaming architecture powered
-            by native platform channels.
-          </p>
-        </div>
+        <BeamWebRTCStage />
       )}
     </DeviceTilt>
   )
 }
 
-function ProjectCard({ project, index, onInspect }) {
+function ProjectShowcaseCard({ project, index, onInspect }) {
   const hasVideo = Boolean(project.youtubeUrl)
   const hasWebPreview = Boolean(project.webPreviewUrl)
   const hasImages = Boolean(project.images?.length)
@@ -203,49 +226,72 @@ function ProjectCard({ project, index, onInspect }) {
 
   return (
     <motion.div
-      className={`project-card-slot ${index % 2 === 1 ? 'project-card-slot--offset' : ''}`}
       variants={fadeUpItem}
+      layout
       layoutId={`project-card-${project.id ?? project.title}`}
     >
       <GlassPanel
         as="article"
-        className={`project-card ${project.featured ? 'project-card--featured' : ''}`}
+        className={`project-showcase__card ${project.featured ? 'project-card--featured' : ''}`}
       >
-        <div className="project-card__top">
-          <span className="project-card__index">
-            {String(index + 1).padStart(2, '0')}
-          </span>
-          <div className="project-card__top-actions">
-            <span className="project-card__badge">
-              {isBrowser ? 'Platform / Web' : 'Mobile App'}
-            </span>
-            <button
-              type="button"
-              className="project-card__inspect"
-              onClick={() => onInspect(project)}
-              aria-label={`Inspect ${project.title}`}
-            >
-              ⤢
-            </button>
-          </div>
+        <div className="project-showcase__media">
+          {hasImages && !isBrowser ? (
+            <MobileDeviceMockup project={project} />
+          ) : (
+            <BrowserDeviceMockup project={project} />
+          )}
         </div>
 
-        {hasImages && !isBrowser ? (
-          <MobileDeviceMockup project={project} />
-        ) : (
-          <BrowserDeviceMockup project={project} />
-        )}
+        <div className="project-showcase__body">
+          <div className="project-card__top">
+            <span className="project-card__index">
+              {String(index + 1).padStart(2, '0')}
+            </span>
+            <div className="project-card__top-actions">
+              <span className="project-card__badge">
+                {project.category || (isBrowser ? 'Platform / Web' : 'Mobile App')}
+              </span>
+              <button
+                type="button"
+                className="project-card__inspect"
+                onClick={() => onInspect(project)}
+                aria-label={`Inspect ${project.title}`}
+                data-cursor="Inspect"
+              >
+                ⤢
+              </button>
+            </div>
+          </div>
 
-        <h3>{project.title}</h3>
-        <p>{project.description}</p>
+          <div className="project-showcase__heading">
+            <h3>{project.title}</h3>
+            {(project.role || project.impact) && (
+              <p className="project-showcase__meta">
+                {project.role}
+                {project.role && project.impact ? ' · ' : ''}
+                <span>{project.impact}</span>
+              </p>
+            )}
+          </div>
 
-        <ul className="project-card__tags">
-          {project.tags.map((tag) => (
-            <li key={tag}>{tag}</li>
-          ))}
-        </ul>
+          <p className="project-showcase__desc">{project.description}</p>
 
-        <ProjectLinks project={project} />
+          {project.highlights?.length > 0 && (
+            <ul className="project-showcase__highlights">
+              {project.highlights.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          )}
+
+          <ul className="project-card__tags">
+            {project.tags.map((tag) => (
+              <li key={tag}>{tag}</li>
+            ))}
+          </ul>
+
+          <ProjectLinks project={project} />
+        </div>
       </GlassPanel>
     </motion.div>
   )
@@ -287,7 +333,7 @@ function ProjectLightbox({ project, onClose }) {
         <div className="project-lightbox__header">
           <div>
             <span className="project-card__badge">
-              {isBrowser ? 'Platform / Web' : 'Mobile App'}
+              {project.category || (isBrowser ? 'Platform / Web' : 'Mobile App')}
             </span>
             <h3>{project.title}</h3>
           </div>
@@ -310,6 +356,15 @@ function ProjectLightbox({ project, onClose }) {
         </div>
 
         <p className="project-lightbox__desc">{project.description}</p>
+
+        {project.highlights?.length > 0 && (
+          <ul className="project-lightbox__highlights">
+            {project.highlights.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        )}
+
         <ul className="project-card__tags">
           {project.tags.map((tag) => (
             <li key={tag}>{tag}</li>
@@ -322,36 +377,20 @@ function ProjectLightbox({ project, onClose }) {
 }
 
 export default function Projects() {
-  const gridRef = useRef(null)
   const [selectedProject, setSelectedProject] = useState(null)
+  const [activeCategory, setActiveCategory] = useState('All')
 
-  useEffect(() => {
-    const grid = gridRef.current
-    if (!grid) return undefined
-
-    const mm = gsap.matchMedia()
-    mm.add('(min-width: 921px)', () => {
-      const offsetCards = grid.querySelectorAll('.project-card-slot--offset')
-      offsetCards.forEach((card) => {
-        gsap.fromTo(
-          card,
-          { y: 28 },
-          {
-            y: -24,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: card,
-              start: 'top bottom',
-              end: 'bottom top',
-              scrub: 0.7,
-            },
-          },
-        )
-      })
-    })
-
-    return () => mm.revert()
+  const categories = useMemo(() => {
+    const cats = Array.from(
+      new Set(projects.map((p) => p.category).filter(Boolean)),
+    )
+    return ['All', ...cats]
   }, [])
+
+  const visibleProjects = useMemo(() => {
+    if (activeCategory === 'All') return projects
+    return projects.filter((p) => p.category === activeCategory)
+  }, [activeCategory])
 
   return (
     <motion.section
@@ -363,17 +402,35 @@ export default function Projects() {
       viewport={viewportOnce}
     >
       <motion.div className="container" variants={staggerContainer}>
-        <SectionTitle
-          label="03 · Projects"
-          title="Selected mobile & web products"
-        />
-        <motion.div
-          className="projects__grid"
-          ref={gridRef}
-          variants={staggerContainer}
-        >
-          {projects.map((project, index) => (
-            <ProjectCard
+        <div className="skills__header">
+          <SectionTitle
+            label="03 · Projects"
+            title="Selected mobile & web products"
+          />
+
+          <GlassPanel
+            className="skills__filters"
+            role="tablist"
+            aria-label="Filter projects by category"
+          >
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                role="tab"
+                aria-selected={activeCategory === cat}
+                className={`skills__filter-btn ${activeCategory === cat ? 'skills__filter-btn--active' : ''}`}
+                onClick={() => setActiveCategory(cat)}
+              >
+                {cat}
+              </button>
+            ))}
+          </GlassPanel>
+        </div>
+
+        <motion.div className="project-showcase__list" layout>
+          {visibleProjects.map((project, index) => (
+            <ProjectShowcaseCard
               key={project.id ?? project.title}
               project={project}
               index={index}
