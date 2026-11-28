@@ -1621,6 +1621,77 @@ img {
   backdrop-filter: blur(12px);
 }
 
+.face-viewer__speak {
+  position: absolute;
+  top: 0.65rem;
+  right: 0.65rem;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.38rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(12, 18, 32, 0.74);
+  backdrop-filter: blur(14px);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition),
+    transform var(--transition);
+}
+
+.face-viewer__speak:hover {
+  border-color: var(--accent);
+  background: rgba(20, 32, 52, 0.88);
+  transform: translateY(-1px);
+}
+
+.face-viewer__speak--active {
+  border-color: #5ef2c6;
+  color: #5ef2c6;
+  box-shadow: 0 0 18px rgba(94, 242, 198, 0.32);
+}
+
+.face-viewer__waves {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 11px;
+}
+
+.face-viewer__waves i {
+  display: block;
+  width: 2px;
+  height: 5px;
+  border-radius: 999px;
+  background: currentColor;
+  transition: height 0.2s ease;
+}
+
+.face-viewer__speak--active .face-viewer__waves i:nth-child(1) {
+  animation: wave-bar 0.55s ease-in-out infinite alternate;
+}
+
+.face-viewer__speak--active .face-viewer__waves i:nth-child(2) {
+  animation: wave-bar 0.4s ease-in-out 0.15s infinite alternate;
+}
+
+.face-viewer__speak--active .face-viewer__waves i:nth-child(3) {
+  animation: wave-bar 0.6s ease-in-out 0.25s infinite alternate;
+}
+
+@keyframes wave-bar {
+  from {
+    height: 3px;
+  }
+  to {
+    height: 11px;
+  }
+}
+
 /* Portfolio Chat Widget (Liquid Glass) */
 .portfolio-chat {
   position: fixed;
@@ -1654,8 +1725,86 @@ img {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1rem 1.15rem;
+  padding: 0.85rem 1.05rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.portfolio-chat__header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.portfolio-chat__avatar-stage {
+  position: relative;
+  height: 155px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: radial-gradient(
+    circle at 50% 40%,
+    rgba(124, 232, 255, 0.14),
+    rgba(7, 10, 18, 0.95) 75%
+  );
+  transition: box-shadow 0.3s ease;
+}
+
+.portfolio-chat__avatar-stage--speaking {
+  box-shadow: inset 0 -2px 0 #5ef2c6, inset 0 0 28px rgba(94, 242, 198, 0.16);
+}
+
+.portfolio-chat__stop-speak {
+  position: absolute;
+  right: 0.65rem;
+  bottom: 0.55rem;
+  z-index: 4;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid rgba(94, 242, 198, 0.45);
+  background: rgba(8, 12, 20, 0.78);
+  color: #5ef2c6;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  cursor: pointer;
+}
+
+.portfolio-chat__voice-select {
+  position: absolute;
+  left: 0.65rem;
+  bottom: 0.55rem;
+  z-index: 4;
+  max-width: 145px;
+  padding: 0.24rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(8, 12, 20, 0.78);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  backdrop-filter: blur(10px);
+  cursor: pointer;
+}
+
+.portfolio-chat__replay-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 0.45rem;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  opacity: 0.75;
+  vertical-align: middle;
+}
+
+.portfolio-chat__replay-btn:hover {
+  opacity: 1;
+}
+
+.portfolio-chat__suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0 1rem 0.7rem;
 }
 
 .portfolio-chat__title {
