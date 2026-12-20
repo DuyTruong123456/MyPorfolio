@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { site } from '../data/portfolio'
 import {
   AnimatePresence,
@@ -15,7 +15,7 @@ import {
 import MagneticButton from './MagneticButton'
 import GlassPanel from './GlassPanel'
 
-const Face3DViewer = lazy(() => import('./Face3DViewer'))
+import { useQuality } from '../utils/quality'
 
 const ROLES = [
   'Mobile & Full-Stack Engineer',
@@ -36,7 +36,8 @@ function getHcmcTime() {
   }
 }
 
-export default function Hero() {
+export default function Hero({ onChat }) {
+  const quality = useQuality()
   const cardRef = useRef(null)
   const [roleIndex, setRoleIndex] = useState(0)
   const [localTime, setLocalTime] = useState(getHcmcTime)
@@ -128,7 +129,7 @@ export default function Hero() {
           </motion.div>
 
           <motion.p className="hero__hint" variants={fadeUpItem}>
-            ✦ Move cursor or click anywhere to ripple liquid chrome · Press ⌘K
+            ✦ Ask my 3D guide about my work · Press ⌘K for shortcuts
           </motion.p>
         </motion.div>
 
@@ -146,7 +147,10 @@ export default function Hero() {
         >
           <GlassPanel className="hero__visual-card hero__visual-card--sweep">
             <div className="hero__media-grid">
-              <motion.div className="hero__portrait-wrap" animate={floatLoop}>
+              <motion.div
+                className="hero__portrait-wrap"
+                animate={quality.background ? floatLoop : undefined}
+              >
                 <img
                   src={site.profileImage}
                   alt={`Portrait of ${site.name}`}
@@ -155,19 +159,14 @@ export default function Hero() {
                   height={420}
                 />
               </motion.div>
-              <div className="hero__face-wrap" data-cursor="Drag 3D">
-                <Suspense
-                  fallback={
-                    <div className="face-viewer__fallback">Loading 3D…</div>
-                  }
-                >
-                  <Face3DViewer className="face-viewer--hero" />
-                </Suspense>
-              </div>
+              <button className="hero__face-wrap" onClick={onChat}>
+                <img src="/portrait/poster.webp" alt="" />
+                <span>Chat in 3D ↗</span>
+              </button>
             </div>
             <div className="hero__portrait-caption">
               <strong>5+ Years Shipping Apps</strong>
-              <span>Drag 3D Head · iOS · Android · Web</span>
+              <span>iOS · Android · Web</span>
             </div>
           </GlassPanel>
         </motion.div>

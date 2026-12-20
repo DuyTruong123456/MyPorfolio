@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { projects } from '../data/portfolio'
 import SectionTitle from './SectionTitle'
@@ -5,7 +6,12 @@ import YouTubeEmbed from './YouTubeEmbed'
 import WebPreview from './WebPreview'
 import ImageSlider from './ImageSlider'
 import GlassPanel from './GlassPanel'
-import { AnimatePresence, motion, useMotionValue, useSpring } from 'framer-motion'
+import {
+  AnimatePresence,
+  motion,
+  useMotionValue,
+  useSpring,
+} from 'framer-motion'
 import {
   fadeUpItem,
   sectionReveal,
@@ -187,7 +193,10 @@ function BeamWebRTCStage() {
 
 function BrowserDeviceMockup({ project }) {
   const displayUrl =
-    project.liveUrl || project.webPreviewUrl || project.youtubeUrl || 'app.preview'
+    project.liveUrl ||
+    project.webPreviewUrl ||
+    project.youtubeUrl ||
+    'app.preview'
 
   return (
     <DeviceTilt className="mockup-browser">
@@ -249,7 +258,8 @@ function ProjectShowcaseCard({ project, index, onInspect }) {
             </span>
             <div className="project-card__top-actions">
               <span className="project-card__badge">
-                {project.category || (isBrowser ? 'Platform / Web' : 'Mobile App')}
+                {project.category ||
+                  (isBrowser ? 'Platform / Web' : 'Mobile App')}
               </span>
               <button
                 type="button"
@@ -333,7 +343,8 @@ function ProjectLightbox({ project, onClose }) {
         <div className="project-lightbox__header">
           <div>
             <span className="project-card__badge">
-              {project.category || (isBrowser ? 'Platform / Web' : 'Mobile App')}
+              {project.category ||
+                (isBrowser ? 'Platform / Web' : 'Mobile App')}
             </span>
             <h3>{project.title}</h3>
           </div>
@@ -376,8 +387,7 @@ function ProjectLightbox({ project, onClose }) {
   )
 }
 
-export default function Projects() {
-  const [selectedProject, setSelectedProject] = useState(null)
+export default function Projects({ selectedProject, setSelectedProject }) {
   const [activeCategory, setActiveCategory] = useState('All')
 
   const categories = useMemo(() => {
@@ -440,14 +450,17 @@ export default function Projects() {
         </motion.div>
       </motion.div>
 
-      <AnimatePresence>
-        {selectedProject && (
-          <ProjectLightbox
-            project={selectedProject}
-            onClose={() => setSelectedProject(null)}
-          />
-        )}
-      </AnimatePresence>
+      {createPortal(
+        <AnimatePresence>
+          {selectedProject && (
+            <ProjectLightbox
+              project={selectedProject}
+              onClose={() => setSelectedProject(null)}
+            />
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
     </motion.section>
   )
 }

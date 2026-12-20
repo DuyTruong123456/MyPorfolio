@@ -1,6 +1,3 @@
-import { useEffect, useRef } from 'react'
-import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { experience } from '../data/portfolio'
 import SectionTitle from './SectionTitle'
 import GlassPanel from './GlassPanel'
@@ -12,47 +9,7 @@ import {
   viewportOnce,
 } from '../utils/motion'
 
-gsap.registerPlugin(ScrollTrigger)
-
 export default function Experience() {
-  const timelineRef = useRef(null)
-  const railFillRef = useRef(null)
-
-  useEffect(() => {
-    const timeline = timelineRef.current
-    const railFill = railFillRef.current
-    if (!timeline || !railFill) return undefined
-
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        railFill,
-        { scaleY: 0 },
-        {
-          scaleY: 1,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: timeline,
-            start: 'top 72%',
-            end: 'bottom 68%',
-            scrub: 0.6,
-          },
-        },
-      )
-
-      const nodes = timeline.querySelectorAll('.experience__node')
-      nodes.forEach((node) => {
-        ScrollTrigger.create({
-          trigger: node,
-          start: 'top 70%',
-          onEnter: () => node.classList.add('experience__node--lit'),
-          onLeaveBack: () => node.classList.remove('experience__node--lit'),
-        })
-      })
-    }, timeline)
-
-    return () => ctx.revert()
-  }, [])
-
   return (
     <motion.section
       className="section experience"
@@ -65,9 +22,9 @@ export default function Experience() {
       <motion.div className="container" variants={staggerContainer}>
         <SectionTitle label="04 · Experience" title="Career timeline" />
 
-        <div className="experience__timeline" ref={timelineRef}>
+        <div className="experience__timeline">
           <div className="experience__rail" aria-hidden="true">
-            <div className="experience__rail-fill" ref={railFillRef} />
+            <div className="experience__rail-fill" />
           </div>
 
           {experience.map((job) => (

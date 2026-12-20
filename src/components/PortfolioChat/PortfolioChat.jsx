@@ -1,314 +1,423 @@
-import { useEffect, useRef, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
-  FiMessageCircle,
-  FiSend,
+  FiArrowUp,
+  FiMic,
+  FiMaximize2,
+  FiMinimize2,
   FiVolume2,
   FiVolumeX,
   FiX,
+  FiSquare,
+  FiArrowUpRight,
 } from 'react-icons/fi'
-import {
-  getPortfolioReply,
-  suggestedQuestions,
-} from '../../utils/portfolioAssistant'
-import {
-  createSpeechController,
-  DEFAULT_GREETING,
-  getEnglishVoices,
-  pickPreferredVoice,
-} from '../../utils/speechLipSync'
-import Face3DViewer from '../Face3DViewer'
+import { answer, askAI } from '../../utils/portfolioAssistant'
+import { useVoice } from '../../utils/speechLipSync'
+import { projects, site } from '../../data/portfolio'
+import './chat.css'
 
-const WELCOME = `${DEFAULT_GREETING} I'm Truong's 3D assistant — ask me about skills, apps, experience, or contact info.`
-
-function createMessage(role, text) {
-  return { id: crypto.randomUUID(), role, text }
+const Face = lazy(() => import('../Face3DViewer'))
+const greetings = {
+  en: 'Hi, I’m Trường’s 3D guide. What would you like to know about his work?',
+  vi: 'Chào bạn! Mình là trợ lý 3D của Trường. Bạn muốn tìm hiểu điều gì về công việc của Trường?',
+}
+function Icon({ label, children, ...props }) {
+  return (
+    <button type="button" aria-label={label} title={label} {...props}>
+      {children}
+    </button>
+  )
 }
 
-export default function PortfolioChat() {
-  const [open, setOpen] = useState(true)
+export default function PortfolioChat({ open, setOpen, onProject }) {
+  const [lang, setLang] = useState('en')
+  const vi = lang === 'vi'
   const [input, setInput] = useState('')
-  const [voiceEnabled, setVoiceEnabled] = useState(true)
-  const [isSpeaking, setIsSpeaking] = useState(false)
-  const [voices, setVoices] = useState([])
-  const [selectedVoice, setSelectedVoice] = useState('')
-  const [messages, setMessages] = useState(() => [
-    createMessage('assistant', WELCOME),
-  ])
-
-  const listRef = useRef(null)
-  const mouthLevelRef = useRef(0)
-  const isSpeakingRef = useRef(false)
-  const speechRef = useRef(null)
-  const hasGreetedRef = useRef(false)
-
+  const [messages, setMessages] = useState([])
+  const [expanded, setExpanded] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const [fallback, setFallback] = useState(false)
+  const [happy, setHappy] = useState(false)
+  const request = useRef(null)
+  const list = useRef(null)
+  const panel = useRef(null)
+  const launcher = useRef(null)
+  const smile = useRef()
+  const goodbye = useRef()
+  const voice = useVoice(lang, setInput)
+  const latest =
+    messages.findLast((m) => m.role === 'assistant')?.text || greetings[lang]
+  const chips = vi
+    ? ['Dự án', 'Kỹ năng', 'Kinh nghiệm', 'Liên hệ']
+    : ['Projects', 'Skills', 'Experience', 'Contact']
+  const actions = vi
+    ? {
+        about: 'Giới thiệu',
+        contact: 'Liên hệ',
+        skills: 'Kỹ năng',
+        experience: 'Kinh nghiệm',
+        cv: 'Tải CV',
+      }
+    : {
+        about: 'About',
+        contact: 'Contact',
+        skills: 'Skills',
+        experience: 'Experience',
+        cv: 'Download CV',
+      }
   useEffect(() => {
-    const syncVoices = () => {
-      const list = getEnglishVoices()
-      setVoices(list)
-      if (list.length > 0) {
-        const best = pickPreferredVoice(list)
-        if (best) {
-          setSelectedVoice((prev) => prev || best.name)
-        }
-      }
-    }
-
-    speechRef.current = createSpeechController({
-      onLevel: (level) => {
-        mouthLevelRef.current = level
-      },
-      onSpeakingChange: (speaking) => {
-        isSpeakingRef.current = speaking
-        setIsSpeaking(speaking)
-        if (speaking) {
-          hasGreetedRef.current = true
-        }
-      },
-      onVoiceSelected: (name) => {
-        setSelectedVoice(name)
-      },
-    })
-
-    syncVoices()
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.addEventListener('voiceschanged', syncVoices)
-    }
-
-    // Attempt to speak full welcome sentence immediately on auto-open
-    const greetTimer = window.setTimeout(() => {
-      if (!hasGreetedRef.current) {
-        speechRef.current?.speak(WELCOME)
-      }
-    }, 350)
-
-    // Fallback for browsers that block speechSynthesis until first user gesture
-    const unlockAndGreet = () => {
-      if (hasGreetedRef.current) return
-      speechRef.current?.speak(WELCOME)
-    }
-    window.addEventListener('pointerdown', unlockAndGreet, { once: true, passive: true })
-    window.addEventListener('keydown', unlockAndGreet, { once: true, passive: true })
-
+    if (open) panel.current?.focus({ preventScroll: true })
     return () => {
-      window.clearTimeout(greetTimer)
-      window.removeEventListener('pointerdown', unlockAndGreet)
-      window.removeEventListener('keydown', unlockAndGreet)
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.removeEventListener('voiceschanged', syncVoices)
-      }
-      speechRef.current?.stop()
+      request.current?.abort()
+      clearTimeout(smile.current)
+      clearTimeout(goodbye.current)
     }
-  }, [])
-
+  }, [open])
   useEffect(() => {
-    if (!listRef.current) return
-    listRef.current.scrollTop = listRef.current.scrollHeight
-  }, [messages, open])
-
-  const speakText = (text) => {
-    if (!voiceEnabled) return
-    speechRef.current?.speak(text)
+    const log = list.current
+    if (log) log.scrollTop = messages.length ? log.scrollHeight : 0
+  }, [messages, open, busy, expanded])
+  function cancel() {
+    voice.stop()
+    request.current?.abort()
+    request.current = null
+    setBusy(false)
   }
-
-  const handleToggleOpen = () => {
-    const nextOpen = !open
-    setOpen(nextOpen)
-
-    if (!nextOpen) {
-      speechRef.current?.stop()
-      return
+  function close(action) {
+    if (closing) return
+    cancel()
+    function finish() {
+      setHappy(false)
+      setFallback(false)
+      setClosing(false)
+      setOpen(false)
+      if (typeof action === 'function') action()
+      else
+        requestAnimationFrame(() =>
+          launcher.current?.focus({ preventScroll: true }),
+        )
     }
-
-    if (voiceEnabled && !hasGreetedRef.current) {
-      speechRef.current?.speak(WELCOME)
-    }
+    if (action || matchMedia('(prefers-reduced-motion: reduce)').matches)
+      return finish()
+    setClosing(true)
+    goodbye.current = setTimeout(finish, 240)
   }
-
-  const handleToggleVoice = () => {
-    const next = !voiceEnabled
-    setVoiceEnabled(next)
-    if (!next) {
-      speechRef.current?.stop()
-    }
-  }
-
-  const handleVoiceChange = (event) => {
-    const nextName = event.target.value
-    setSelectedVoice(nextName)
-    speechRef.current?.setVoiceName(nextName)
-    if (voiceEnabled) {
-      speechRef.current?.speak(DEFAULT_GREETING)
-    }
-  }
-
-  const sendMessage = (text) => {
-    const trimmed = text.trim()
-    if (!trimmed) return
-
-    setMessages((prev) => [...prev, createMessage('user', trimmed)])
+  async function send(raw) {
+    const text = raw.trim()
+    if (!text || busy || closing) return
+    voice.stop()
+    voice.setFailed(false)
     setInput('')
-
-    window.setTimeout(() => {
-      const reply = getPortfolioReply(trimmed)
-      setMessages((prev) => [...prev, createMessage('assistant', reply)])
-      if (voiceEnabled) {
-        speechRef.current?.speak(reply)
-      }
-    }, 380)
+    const history = [...messages, { role: 'user', text }]
+    setMessages(history)
+    const previous = messages.findLast((m) => m.role === 'assistant')?.ids
+    const reply = answer(
+      text,
+      lang,
+      previous?.length === 1 ? previous[0] : null,
+    )
+    if (reply.ai) {
+      setBusy(true)
+      const controller = new AbortController()
+      request.current = controller
+      const timeout = setTimeout(() => controller.abort(), 10500)
+      const result = await askAI(history, lang, controller.signal).catch(
+        () => null,
+      )
+      clearTimeout(timeout)
+      if (request.current !== controller) return
+      request.current = null
+      setBusy(false)
+      if (result) reply.text = result
+    }
+    setMessages([...history, { ...reply, role: 'assistant' }].slice(-40))
+    setHappy(true)
+    clearTimeout(smile.current)
+    smile.current = setTimeout(() => setHappy(false), 1200)
+    if (voice.enabled) voice.speak(reply.text)
   }
-
-  const handleSubmit = (event) => {
-    event.preventDefault()
-    sendMessage(input)
-  }
-
+  if (!open)
+    return (
+      <button
+        className="guide-launch"
+        ref={launcher}
+        onClick={() => setOpen(true)}
+        aria-expanded="false"
+      >
+        <img src="/portrait/poster.webp" alt="" />
+        <span>
+          {vi ? 'Trò chuyện 3D' : 'Ask Trường'} <FiArrowUpRight />
+        </span>
+      </button>
+    )
+  const mood = closing
+    ? 'bye'
+    : voice.speaking
+      ? 'speaking'
+      : busy
+        ? 'thinking'
+        : input || voice.listening
+          ? 'typing'
+          : happy
+            ? 'happy'
+            : 'idle'
+  const status = voice.failed
+    ? vi
+      ? 'Không thể dùng giọng nói'
+      : 'Voice unavailable'
+    : voice.listening
+      ? vi
+        ? 'Đang nghe…'
+        : 'Listening…'
+      : voice.speaking
+        ? vi
+          ? 'Chạm để dừng'
+          : 'Tap to stop'
+        : busy
+          ? vi
+            ? 'Đang suy nghĩ…'
+            : 'Thinking…'
+          : fallback
+            ? vi
+              ? 'Chân dung'
+              : 'Portrait'
+            : vi
+              ? 'Kéo để xoay'
+              : 'Drag to rotate'
   return (
-    <div className={`portfolio-chat ${open ? 'portfolio-chat--open' : ''}`}>
-      <AnimatePresence>
-        {open && (
-          <motion.section
-            className="portfolio-chat__panel"
-            initial={{ opacity: 0, y: 16, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.98 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 28 }}
-            aria-label="Portfolio assistant chat"
+    <section
+      ref={panel}
+      tabIndex={-1}
+      lang={lang}
+      className={'guide ' + (expanded ? 'guide-wide' : '')}
+      aria-label={vi ? 'Trợ lý 3D' : '3D portfolio guide'}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !closing) close()
+      }}
+    >
+      <header>
+        <strong>
+          Trường <small>3D</small>
+        </strong>
+        <button
+          onClick={() => {
+            cancel()
+            voice.setChoice('')
+            voice.setFailed(false)
+            setLang(vi ? 'en' : 'vi')
+          }}
+          aria-label={vi ? 'English' : 'Tiếng Việt'}
+        >
+          {vi ? 'EN' : 'VI'}
+        </button>
+        {voice.canSpeak && (
+          <Icon
+            label={
+              voice.enabled
+                ? vi
+                  ? 'Tắt tiếng'
+                  : 'Mute'
+                : vi
+                  ? 'Bật tiếng'
+                  : 'Enable voice'
+            }
+            aria-pressed={voice.enabled}
+            onClick={() => {
+              voice.setEnabled(!voice.enabled)
+              if (voice.enabled) voice.stop()
+              else voice.speak(latest)
+            }}
           >
-            <header className="portfolio-chat__header">
-              <div>
-                <p className="portfolio-chat__title">Portfolio guide</p>
-                <p className="portfolio-chat__subtitle">
-                  {isSpeaking
-                    ? 'Speaking with 3D lip-sync…'
-                    : 'Ask about skills, projects & experience'}
-                </p>
-              </div>
-              <div className="portfolio-chat__header-actions">
-                <button
-                  type="button"
-                  className="portfolio-chat__icon-btn"
-                  onClick={handleToggleVoice}
-                  aria-label={voiceEnabled ? 'Mute voice' : 'Unmute voice'}
-                  title={voiceEnabled ? 'Mute voice' : 'Unmute voice'}
-                >
-                  {voiceEnabled ? <FiVolume2 /> : <FiVolumeX />}
-                </button>
-                <button
-                  type="button"
-                  className="portfolio-chat__icon-btn"
-                  onClick={handleToggleOpen}
-                  aria-label="Close chat"
-                >
-                  <FiX />
-                </button>
-              </div>
-            </header>
-
-            <div
-              className={`portfolio-chat__avatar-stage ${isSpeaking ? 'portfolio-chat__avatar-stage--speaking' : ''}`}
-            >
-              <Face3DViewer
-                compact
-                className="face-viewer--chat"
-                externalMouthRef={mouthLevelRef}
-                externalSpeakingRef={isSpeakingRef}
-              />
-              {voices.length > 0 && (
-                <select
-                  className="portfolio-chat__voice-select"
-                  value={selectedVoice}
-                  onChange={handleVoiceChange}
-                  aria-label="Select assistant voice"
-                  title="Switch voice"
-                >
-                  {voices.map((v) => (
-                    <option key={v.name} value={v.name}>
-                      {v.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-              {isSpeaking && (
-                <button
-                  type="button"
-                  className="portfolio-chat__stop-speak"
-                  onClick={() => speechRef.current?.stop()}
-                >
-                  Stop
-                </button>
-              )}
-            </div>
-
-            <div className="portfolio-chat__messages" ref={listRef}>
-              {messages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={`portfolio-chat__bubble portfolio-chat__bubble--${msg.role}`}
-                >
-                  <span>{msg.text}</span>
-                  {msg.role === 'assistant' && (
-                    <button
-                      type="button"
-                      className="portfolio-chat__replay-btn"
-                      onClick={() => speakText(msg.text)}
-                      aria-label="Speak message"
-                      title="Speak message"
+            {voice.enabled ? <FiVolume2 /> : <FiVolumeX />}
+          </Icon>
+        )}
+        <Icon
+          label={
+            expanded ? (vi ? 'Thu nhỏ' : 'Collapse') : vi ? 'Mở rộng' : 'Expand'
+          }
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? <FiMinimize2 /> : <FiMaximize2 />}
+        </Icon>
+        <Icon label={vi ? 'Đóng' : 'Close'} onClick={() => close()}>
+          <FiX />
+        </Icon>
+      </header>
+      <div className="guide-stage">
+        <Suspense fallback={<img src="/portrait/poster.webp" alt="Trường" />}>
+          <Face
+            mouth={voice.mouth}
+            mood={mood}
+            onTap={voice.stop}
+            onFallback={setFallback}
+          />
+        </Suspense>
+        <div className="guide-state" role="status">
+          {voice.speaking ? (
+            <button onClick={voice.stop}>
+              <FiSquare />
+              {status}
+            </button>
+          ) : (
+            status
+          )}
+        </div>
+        {voice.enabled && voice.voices.length > 0 && (
+          <select
+            aria-label={vi ? 'Giọng đọc' : 'Voice'}
+            value={voice.choice}
+            onChange={(e) => {
+              voice.setChoice(e.target.value)
+              voice.speak(greetings[lang], e.target.value)
+            }}
+          >
+            <option value="">{vi ? 'Tự động' : 'Auto voice'}</option>
+            {voice.voices.map((v) => (
+              <option key={v.voiceURI} value={v.name}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      <div className="guide-body">
+        <div className="guide-log" ref={list} role="log">
+          {[{ role: 'assistant', text: greetings[lang] }, ...messages].map(
+            (m, i) => (
+              <div className={'guide-line ' + m.role} key={i}>
+                <p>
+                  {m.text}{' '}
+                  {m.role === 'assistant' && voice.canSpeak && (
+                    <Icon
+                      label={vi ? 'Đọc tin nhắn' : 'Read aloud'}
+                      onClick={() => voice.speak(m.text)}
                     >
                       <FiVolume2 />
-                    </button>
+                    </Icon>
                   )}
-                </div>
-              ))}
-            </div>
-
-            <div className="portfolio-chat__suggestions">
-              {suggestedQuestions.map((question) => (
-                <button
-                  key={question}
-                  type="button"
-                  className="portfolio-chat__chip"
-                  onClick={() => sendMessage(question)}
-                >
-                  {question}
+                </p>
+                {m.action === 'cv' ? (
+                  <a href={site.resumeUrl} download>
+                    {actions.cv} ↓
+                  </a>
+                ) : (
+                  m.action && (
+                    <a href={'#' + m.action} onClick={() => close('navigate')}>
+                      {actions[m.action]} ↗
+                    </a>
+                  )
+                )}
+                {m.ids && (
+                  <div className="guide-cards">
+                    {m.ids.map((id) => {
+                      const p = projects.find((item) => item.id === id)
+                      const url = p.youtubeUrl || p.liveUrl || p.googlePlayUrl
+                      return (
+                        <article key={id}>
+                          <button onClick={() => close(() => onProject(p))}>
+                            {p.images && (
+                              <img
+                                src={'/previews/' + id + '.webp'}
+                                alt=""
+                                loading="lazy"
+                              />
+                            )}
+                            <span>
+                              <b>{p.title} ↗</b>
+                              <small>{p.tags.join(' · ')}</small>
+                            </span>
+                          </button>
+                          {url && (
+                            <a href={url} target="_blank" rel="noreferrer">
+                              {p.youtubeUrl
+                                ? vi
+                                  ? 'Xem demo'
+                                  : 'Watch demo'
+                                : p.liveUrl
+                                  ? 'Website'
+                                  : 'Google Play'}{' '}
+                              ↗
+                            </a>
+                          )}
+                        </article>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            ),
+          )}
+          {!messages.length && (
+            <div className="guide-starters">
+              {(vi
+                ? [
+                    'Trường đã làm ứng dụng y tế nào?',
+                    'Olivia sử dụng công nghệ gì?',
+                    'Tải CV của Trường',
+                  ]
+                : [
+                    'Which healthcare apps has he built?',
+                    'What tech does Olivia use?',
+                    'Download Trường’s CV',
+                  ]
+              ).map((q) => (
+                <button key={q} onClick={() => send(q)}>
+                  {q} <FiArrowUpRight />
                 </button>
               ))}
+              <small>
+                {vi
+                  ? 'Câu hỏi phức tạp có thể được gửi đến OpenAI cùng các tin nhắn gần đây.'
+                  : 'Complex questions may send recent messages to OpenAI.'}
+              </small>
             </div>
-
-            <form className="portfolio-chat__form" onSubmit={handleSubmit}>
-              <input
-                type="text"
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-                placeholder="Ask about my work, projects…"
-                aria-label="Chat message"
-                autoComplete="off"
-              />
-              <button
-                type="submit"
-                className="portfolio-chat__icon-btn portfolio-chat__icon-btn--send"
-                aria-label="Send message"
-                disabled={!input.trim()}
-              >
-                <FiSend />
-              </button>
-            </form>
-          </motion.section>
-        )}
-      </AnimatePresence>
-
-      <motion.button
-        type="button"
-        className="portfolio-chat__launcher"
-        onClick={handleToggleOpen}
-        aria-label={open ? 'Minimize portfolio chat' : 'Open portfolio chat'}
-        aria-expanded={open}
-        whileHover={{ scale: 1.04 }}
-        whileTap={{ scale: 0.97 }}
-      >
-        {open ? <FiX /> : <FiMessageCircle />}
-        <span>{open ? 'Close' : 'Ask me'}</span>
-      </motion.button>
-    </div>
+          )}
+        </div>
+        <nav aria-label={vi ? 'Gợi ý' : 'Suggestions'}>
+          {chips.map((q) => (
+            <button key={q} disabled={busy} onClick={() => send(q)}>
+              {q}
+            </button>
+          ))}
+        </nav>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            send(input)
+          }}
+        >
+          <input
+            maxLength={600}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            aria-label={vi ? 'Tin nhắn' : 'Chat message'}
+            placeholder={vi ? 'Hỏi về Trường…' : 'Ask about Trường…'}
+          />
+          {voice.canListen && (
+            <Icon
+              label={
+                voice.listening
+                  ? vi
+                    ? 'Dừng nghe'
+                    : 'Stop listening'
+                  : vi
+                    ? 'Nhập bằng giọng nói'
+                    : 'Voice input'
+              }
+              onClick={voice.listen}
+              aria-pressed={voice.listening}
+            >
+              {voice.listening ? <FiSquare /> : <FiMic />}
+            </Icon>
+          )}
+          <button
+            disabled={!input.trim() || busy}
+            aria-label={vi ? 'Gửi' : 'Send'}
+          >
+            <FiArrowUp />
+          </button>
+        </form>
+      </div>
+    </section>
   )
 }
