@@ -1,364 +1,293 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js'
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { frameMonitor, useQuality } from '../utils/quality'
 
-import fbxUrl from '../../Meshy_AI_Portrait_with_Glasses_0527085020_texture_fbx 2/Meshy_AI_Portrait_with_Glasses_0527085020_texture.fbx?url'
-import baseColorUrl from '../../Meshy_AI_Portrait_with_Glasses_0527085020_texture_fbx 2/Meshy_AI_Portrait_with_Glasses_0527085020_texture.png?url'
-
-const assetBase = new URL(
-  '../../Meshy_AI_Portrait_with_Glasses_0527085020_texture_fbx 2/',
-  import.meta.url,
-).href
-
-function loadTexture(textureLoader, url) {
-  return new Promise((resolve, reject) => {
-    textureLoader.load(url, resolve, undefined, reject)
-  })
-}
-
-function configureColorMap(texture, anisotropy = 4) {
-  texture.colorSpace = THREE.SRGBColorSpace
-  texture.flipY = true
-  texture.minFilter = THREE.LinearMipmapLinearFilter
-  texture.magFilter = THREE.LinearFilter
-  texture.anisotropy = anisotropy
-  texture.needsUpdate = true
-  return texture
-}
-
-function frameCameraToObject(camera, controls, object, fitOffset = 1.28) {
-  const box = new THREE.Box3().setFromObject(object)
-  if (box.isEmpty()) return false
-
-  const size = box.getSize(new THREE.Vector3())
-  const center = box.getCenter(new THREE.Vector3())
-  const maxDim = Math.max(size.x, size.y, size.z, 0.001)
-
-  const fov = (camera.fov * Math.PI) / 180
-  let distance = maxDim / (2 * Math.tan(fov / 2))
-  distance *= fitOffset
-
-  camera.position.set(center.x, center.y + maxDim * 0.02, center.z + distance)
-  camera.near = distance / 100
-  camera.far = distance * 100
-  camera.updateProjectionMatrix()
-
-  controls.target.copy(center)
-  controls.update()
-  return true
-}
-
-function prepareMeshes(model) {
-  let meshCount = 0
-
-  model.traverse((child) => {
-    if (!child.isMesh) return
-    meshCount += 1
-
-    child.castShadow = false
-    child.receiveShadow = false
-    child.frustumCulled = true
-
-    const geometry = child.geometry
-    if (!geometry) return
-
-    geometry.computeVertexNormals()
-    if (geometry.attributes.normal) {
-      geometry.attributes.normal.needsUpdate = true
-    }
-  })
-
-  return meshCount
-}
-
-function applyPortraitMaterials(
-  model,
-  colorMap,
-  mouthUniform,
-  finalCenterUniform,
-  finalSizeUniform,
-) {
-  const material = new THREE.MeshLambertMaterial({
-    map: colorMap,
-    color: 0xffffff,
-  })
-
+// The scanned bust has no bones. Use the original frontal projection (600px)
+// to locate the lips and eyes independently of camera rotation and GLB quantization.
+function portraitMaterial(mesh, map, expression) {
+  const material = new THREE.MeshBasicMaterial({ map })
+  const rest = mesh.matrixWorld.clone()
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uMouthOpen = mouthUniform
-    shader.uniforms.uFinalCenter = finalCenterUniform
-    shader.uniforms.uFinalSize = finalSizeUniform
-
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        /* glsl */ `
-        #include <common>
-        uniform float uMouthOpen;
-        uniform vec3 uFinalCenter;
-        uniform vec3 uFinalSize;
-        varying vec3 vNormPos;
-        `,
+    shader.uniforms.face = { value: expression }
+    shader.uniforms.rest = { value: rest }
+    shader.vertexShader =
+      'uniform vec4 face; uniform mat4 rest; varying vec3 landmark;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+      vec3 p = (rest * vec4(position,1.)).xyz;
+      landmark = vec3(300.+300.*p.x,300.-300.*p.y,p.z);
+      vec2 lip = landmark.xy - vec2(284.,260.);
+      float front = smoothstep(.15,.38,p.z);
+      float jaw = exp(-dot(lip/vec2(38.,45.),lip/vec2(38.,45.))) * smoothstep(-4.,12.,lip.y);
+      vec2 corner = vec2(abs(lip.x)-28.,lip.y);
+      float smile = exp(-dot(corner,corner)/340.);
+      vec3 transformed = position;
+      transformed.y += front * (face.y*smile*6. - face.x*jaw*14.) / (300.*rest[1].y);
+    `,
       )
-      .replace(
-        '#include <project_vertex>',
-        /* glsl */ `
-        vec4 wp = modelMatrix * vec4(transformed, 1.0);
-        vec3 normPos = (wp.xyz - uFinalCenter) / max(uFinalSize, vec3(0.001));
-        vNormPos = normPos;
-
-        vec3 worldDelta = vec3(0.0);
-        if (uMouthOpen > 0.001) {
-          float frontMask = smoothstep(0.0, 0.14, normPos.z);
-          float xLip = exp(-pow(normPos.x / 0.095, 2.0));
-          float mouthY = 0.075;
-
-          float upperLip = exp(-pow((normPos.y - (mouthY + 0.022)) / 0.022, 2.0));
-          float lowerLip = exp(-pow((normPos.y - (mouthY - 0.024)) / 0.036, 2.0));
-          float jawSoft = exp(-pow((normPos.y - (mouthY - 0.075)) / 0.055, 2.0)) *
-                          exp(-pow(normPos.x / 0.13, 2.0));
-
-          float lift = upperLip * xLip * frontMask * 0.009 * uMouthOpen;
-          float drop = (lowerLip * xLip * 0.030 + jawSoft * 0.016) * frontMask * uMouthOpen;
-
-          worldDelta.y = (lift - drop) * uFinalSize.y;
-          worldDelta.z = -lowerLip * xLip * frontMask * 0.012 * uMouthOpen * uFinalSize.z;
-        }
-
-        vec4 mvPosition = viewMatrix * vec4(wp.xyz + worldDelta, 1.0);
-        gl_Position = projectionMatrix * mvPosition;
-        `,
-      )
-
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        /* glsl */ `
-        #include <common>
-        uniform float uMouthOpen;
-        varying vec3 vNormPos;
-        `,
-      )
-      .replace(
+    shader.fragmentShader =
+      'uniform vec4 face; varying vec3 landmark;\n' +
+      shader.fragmentShader.replace(
         '#include <map_fragment>',
-        /* glsl */ `
-        #include <map_fragment>
-        if (uMouthOpen > 0.01) {
-          float front = smoothstep(0.02, 0.15, vNormPos.z);
-          float slitX = exp(-pow(vNormPos.x / 0.072, 2.0));
-          float slitH = 0.007 + 0.022 * uMouthOpen;
-          float slitY = exp(-pow((vNormPos.y - 0.068) / slitH, 2.0));
-          float cavity = clamp(front * slitX * slitY * uMouthOpen * 1.25, 0.0, 0.92);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.04, 0.012, 0.018), cavity);
-        }
-        `,
+        `
+      #include <map_fragment>
+      float front = smoothstep(.2,.4,landmark.z);
+      vec2 lip = (landmark.xy - vec2(284.,260.5)) / vec2(28.,1.+face.x*5.);
+      float opening = 1.-smoothstep(.42,1.2,dot(lip,lip));
+      diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.045,.009,.012),front*opening*smoothstep(.01,.45,face.x));
+      vec2 eye = landmark.xy - (landmark.x < 282. ? vec2(239.,177.) : vec2(327.,173.));
+      vec2 mask = eye / vec2(21.,9.);
+      float lid = front * (1.-smoothstep(.48,1.2,dot(mask,mask)));
+      float iris = exp(-.07*dot(eye-vec2(face.w*3.,0.),eye-vec2(face.w*3.,0.)));
+      diffuseColor.rgb *= 1.-.46*lid*iris;
+      vec3 skin = vec3(.53,.36,.28) * (.57+.43*smoothstep(0.,3.,abs(eye.y-3.)));
+      diffuseColor.rgb = mix(diffuseColor.rgb,skin,lid*face.z);
+    `,
       )
   }
-
-  model.traverse((child) => {
-    if (!child.isMesh) return
-
-    const previous = child.material
-    if (Array.isArray(previous)) previous.forEach((m) => m?.dispose?.())
-    else previous?.dispose?.()
-
-    child.material = material
-  })
-}
-
-function disposeModel(obj) {
-  const materials = new Set()
-
-  obj?.traverse?.((child) => {
-    if (!child.isMesh) return
-    child.geometry?.dispose?.()
-    const m = child.material
-    if (m) materials.add(m)
-  })
-
-  materials.forEach((m) => m.dispose?.())
+  return material
 }
 
 export default function Face3DViewer({
   className = '',
-  compact = false,
-  externalMouthRef = null,
-  externalSpeakingRef = null,
+  mood = 'idle',
+  mouth,
+  onTap,
+  onFallback,
 }) {
-  const mountRef = useRef(null)
-  const [status, setStatus] = useState('Loading 3D face...')
+  const mount = useRef(null)
+  const driver = useRef({})
+  const [status, setStatus] = useState('loading')
+  const quality = useQuality()
+  useEffect(() => {
+    driver.current.mood = mood
+    driver.current.tap = onTap
+    driver.current.wake?.()
+  }, [mood, onTap])
 
   useEffect(() => {
-    const mount = mountRef.current
-    if (!mount) return
-
-    let disposed = false
-    let raf = 0
-    let model = null
-    const mouthUniform = { value: 0 }
-    const modelCenterUniform = { value: new THREE.Vector3() }
-    const modelSizeUniform = { value: new THREE.Vector3(1, 1, 1) }
-
+    const el = mount.current
+    const state = driver.current
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
     const scene = new THREE.Scene()
-
-    const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 2000)
-    camera.position.set(0, 0, 3)
-
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: true,
-      powerPreference: 'high-performance',
-    })
-    renderer.setClearColor(0x000000, 0)
-    renderer.outputColorSpace = THREE.SRGBColorSpace
-    renderer.toneMapping = THREE.NoToneMapping
-    const maxAniso = renderer.capabilities.getMaxAnisotropy?.() ?? 4
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-    mount.appendChild(renderer.domElement)
-
-    const controls = new OrbitControls(camera, renderer.domElement)
-    controls.enableDamping = true
-    controls.dampingFactor = 0.08
-    controls.enablePan = false
-    controls.minDistance = 0.5
-    controls.maxDistance = 12
-    controls.autoRotate = false
-
-    // Soft studio lighting (similar to Meshy preview — no harsh specular).
-    scene.add(new THREE.HemisphereLight(0xfff6ee, 0x1a2430, 1.35))
-    const front = new THREE.DirectionalLight(0xffffff, 0.45)
-    front.position.set(0, 1.5, 4)
-    scene.add(front)
-    const left = new THREE.DirectionalLight(0xe8f4ff, 0.22)
-    left.position.set(-3, 0.5, 2)
-    scene.add(left)
-
-    const textureLoader = new THREE.TextureLoader()
-
-    const handleResize = () => {
-      const width = mount.clientWidth
-      const height = mount.clientHeight
-      if (width === 0 || height === 0) return
-      camera.aspect = width / height
-      camera.updateProjectionMatrix()
-      renderer.setSize(width, height, false)
+    const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 20)
+    const face = new THREE.Vector4()
+    let renderer,
+      controls,
+      model,
+      map,
+      raf = 0,
+      timer = 0,
+      visible = false,
+      disposed = false
+    let next = 0,
+      started = 0,
+      blink = 0,
+      gaze = 0,
+      down
+    const sample = frameMonitor(quality, quality.fps)
+    function wake() {
+      if (!disposed && model && visible && !document.hidden && !raf)
+        raf = requestAnimationFrame(draw)
     }
-
-    const resizeObserver = new ResizeObserver(handleResize)
-    resizeObserver.observe(mount)
-    handleResize()
-
-    const loadPortrait = async () => {
-      try {
-        setStatus('Loading 3D face...')
-
-        const colorMap = await loadTexture(textureLoader, baseColorUrl)
-        if (disposed) return
-        configureColorMap(colorMap, maxAniso)
-
-        setStatus('Rendering portrait...')
-
-        const loader = new FBXLoader()
-        loader.setResourcePath(assetBase)
-
-        const loaded = await new Promise((resolve, reject) => {
-          loader.load(fbxUrl, resolve, undefined, reject)
-        })
-
-        if (disposed) {
-          disposeModel(loaded)
-          return
-        }
-
-        const meshCount = prepareMeshes(loaded)
-        if (meshCount === 0) throw new Error('FBX contains no meshes')
-
-        const box = new THREE.Box3().setFromObject(loaded)
-        const center = box.getCenter(new THREE.Vector3())
-        const size = box.getSize(new THREE.Vector3())
-        const maxDim = Math.max(size.x, size.y, size.z, 0.001)
-
-        loaded.position.sub(center)
-        loaded.scale.setScalar(1.75 / maxDim)
-        loaded.updateMatrixWorld(true)
-
-        const finalBox = new THREE.Box3().setFromObject(loaded)
-        modelCenterUniform.value.copy(finalBox.getCenter(new THREE.Vector3()))
-        modelSizeUniform.value.copy(finalBox.getSize(new THREE.Vector3()))
-
-        applyPortraitMaterials(
-          loaded,
-          colorMap,
-          mouthUniform,
-          modelCenterUniform,
-          modelSizeUniform,
-        )
-
-        model = loaded
-        scene.add(model)
-
-        if (!frameCameraToObject(camera, controls, model)) {
-          throw new Error('Could not frame portrait')
-        }
-
-        setStatus('Drag to rotate • Scroll to zoom')
-      } catch (error) {
-        console.error('Face3DViewer:', error)
-        if (!disposed) setStatus('Failed to load 3D face.')
+    function draw(now) {
+      raf = 0
+      if (disposed || !visible || document.hidden) return
+      if (now < next - 1) return wake()
+      const interval = 1000 / quality.fps
+      next = Math.max(next + interval, now + interval * 0.5)
+      sample(now)
+      const elapsed = now - started
+      const speaking = state.mood === 'speaking'
+      const thinking = state.mood === 'thinking'
+      const greeting = !reduced && elapsed < 1100
+      const goodbye = state.mood === 'bye'
+      const nod = greeting
+        ? Math.sin((elapsed / 1100) * Math.PI * 2) * 0.075
+        : 0
+      let moving = false
+      function ease(current, target) {
+        if (Math.abs(current - target) < 0.002) return target
+        moving = true
+        return current + (target - current) * 0.32
       }
-    }
-
-    const animate = () => {
-      if (disposed) return
-
-      const targetMouth = externalMouthRef?.current ?? 0
-      const speakingNow = externalSpeakingRef?.current ?? false
-
-      // Smooth lip-sync interpolation + subtle head nod while speaking
-      mouthUniform.value += (targetMouth - mouthUniform.value) * 0.28
-
-      if (model) {
-        const targetNod = speakingNow
-          ? Math.sin(performance.now() * 0.006) * 0.035 +
-            mouthUniform.value * 0.03
+      face.x = ease(face.x, speaking ? mouth?.current || 0 : 0)
+      face.y = ease(
+        face.y,
+        greeting || goodbye || state.mood === 'happy' ? 1 : 0.16,
+      )
+      face.z =
+        blink && now - blink < 190
+          ? Math.sin((Math.PI * (now - blink)) / 190)
           : 0
-        model.rotation.x += (targetNod - model.rotation.x) * 0.12
+      face.w = ease(face.w, gaze)
+      if (!reduced) {
+        model.rotation.x = ease(
+          model.rotation.x,
+          nod +
+            (state.mood === 'typing'
+              ? 0.12
+              : thinking
+                ? -0.08
+                : speaking
+                  ? Math.sin(now * 0.006) * 0.036
+                  : 0),
+        )
+        model.rotation.y = ease(
+          model.rotation.y,
+          gaze * 0.11 + (thinking ? 0.13 : 0),
+        )
+        model.rotation.z = ease(
+          model.rotation.z,
+          goodbye ? -0.09 : thinking ? 0.055 : 0,
+        )
       }
-
-      controls.update()
+      const damping = controls.update()
       renderer.render(scene, camera)
-      raf = requestAnimationFrame(animate)
+      if (moving || damping || speaking || greeting || now - blink < 190) wake()
     }
-
-    raf = requestAnimationFrame(animate)
-    loadPortrait()
-
-    return () => {
+    function scheduleBlink() {
+      if (reduced || !visible || document.hidden || disposed) return
+      timer = setTimeout(
+        () => {
+          blink = performance.now()
+          wake()
+          scheduleBlink()
+        },
+        3500 + Math.random() * 3000,
+      )
+    }
+    function visibility() {
+      clearTimeout(timer)
+      if (visible && !document.hidden) {
+        wake()
+        scheduleBlink()
+      }
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting
+      visibility()
+    })
+    const resize = new ResizeObserver(() => {
+      const w = el.clientWidth,
+        h = el.clientHeight
+      if (!w || !h || !renderer) return
+      camera.aspect = w / h
+      camera.updateProjectionMatrix()
+      renderer.setSize(w, h, false)
+      wake()
+    })
+    function move(e) {
+      if (e.buttons || reduced || e.pointerType === 'touch') return
+      gaze = Math.max(-1, Math.min(1, (2 * e.offsetX) / el.clientWidth - 1))
+      wake()
+    }
+    function leave() {
+      gaze = 0
+      wake()
+    }
+    function start(e) {
+      down = [e.clientX, e.clientY]
+    }
+    function end(e) {
+      if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6)
+        state.tap?.()
+    }
+    function cleanup() {
       disposed = true
       cancelAnimationFrame(raf)
-      resizeObserver.disconnect()
-      controls.dispose()
-
-      if (model) {
-        disposeModel(model)
-        scene.remove(model)
-      }
-
-      renderer.dispose()
-      renderer.domElement.remove()
+      clearTimeout(timer)
+      observer.disconnect()
+      resize.disconnect()
+      document.removeEventListener('visibilitychange', visibility)
+      controls?.dispose()
+      model?.traverse((m) => {
+        if (m.isMesh) {
+          m.geometry.dispose()
+          m.material.dispose()
+        }
+      })
+      map?.dispose()
+      renderer?.dispose()
+      renderer?.domElement.remove()
     }
-  }, [externalMouthRef, externalSpeakingRef])
-
+    function fail() {
+      if (disposed) return
+      cleanup()
+      onFallback?.(true)
+      setStatus('fallback')
+    }
+    async function load() {
+      const base = '/portrait/' + quality.name
+      const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+      const gltf = await loader.loadAsync(base + '.glb')
+      model = gltf.scene
+      if (disposed) {
+        cleanup()
+        return
+      }
+      map = await new THREE.TextureLoader().loadAsync(base + '.webp')
+      if (disposed) {
+        map.dispose()
+        return
+      }
+      map.colorSpace = THREE.SRGBColorSpace
+      model.updateMatrixWorld(true)
+      model.traverse((m) => {
+        if (!m.isMesh) return
+        m.material.dispose()
+        m.material = portraitMaterial(m, map, face)
+      })
+      scene.add(model)
+      renderer = new THREE.WebGLRenderer({
+        alpha: true,
+        antialias: quality.name !== 'low',
+      })
+      renderer.setPixelRatio(Math.min(devicePixelRatio, quality.dpr))
+      const canvas = renderer.domElement
+      el.append(canvas)
+      canvas.addEventListener('webglcontextlost', fail)
+      canvas.addEventListener('pointermove', move)
+      canvas.addEventListener('pointerleave', leave)
+      canvas.addEventListener('pointerdown', start)
+      canvas.addEventListener('pointerup', end)
+      camera.position.set(-0.08, 0.19, 3.28)
+      controls = new OrbitControls(camera, canvas)
+      controls.target.set(-0.08, 0.19, 0)
+      controls.enablePan = false
+      controls.enableDamping = !reduced
+      controls.dampingFactor = 0.16
+      controls.minDistance = 2
+      controls.maxDistance = 5
+      controls.update()
+      controls.addEventListener('change', wake)
+      state.wake = wake
+      started = performance.now()
+      resize.observe(el)
+      observer.observe(el)
+      document.addEventListener('visibilitychange', visibility)
+      onFallback?.(false)
+      setStatus('ready')
+    }
+    // Defer loading until after StrictMode's initial setup/cleanup cycle.
+    queueMicrotask(() => {
+      if (!disposed) load().catch(fail)
+    })
+    return cleanup
+  }, [quality, mouth, onFallback])
   return (
-    <div
-      className={`face-viewer${compact ? ' face-viewer--compact' : ''}${className ? ` ${className}` : ''}`}
-      aria-label="Interactive 3D portrait"
-    >
-      <div ref={mountRef} className="face-viewer__canvas" />
-      {!compact && (
-        <div className="face-viewer__status" role="status" aria-live="polite">
-          {status}
-        </div>
+    <div className={'face-viewer ' + className}>
+      <div
+        ref={mount}
+        className="face-viewer__canvas"
+        aria-label="Interactive 3D portrait"
+      />
+      {status !== 'ready' && (
+        <img src="/portrait/poster.webp" alt="Trường" onClick={onTap} />
       )}
     </div>
   )

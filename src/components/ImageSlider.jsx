@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { preloadImages } from '../utils/imagePreload'
+import { useQuality } from '../utils/quality'
 
 const SLIDE_MS = 550
 
@@ -25,9 +25,7 @@ export default function ImageSlider({
     return [images[imageCount - 1], ...images, images[0]]
   }, [images, imageCount])
 
-  useEffect(() => {
-    preloadImages(images)
-  }, [images])
+  const quality = useQuality()
 
   useEffect(() => {
     const node = rootRef.current
@@ -36,7 +34,6 @@ export default function ImageSlider({
     const observer = new IntersectionObserver(
       ([entry]) => {
         setInView(entry.isIntersecting)
-        if (entry.isIntersecting) preloadImages(images)
       },
       { rootMargin: '240px 0px', threshold: 0.01 },
     )
@@ -55,12 +52,12 @@ export default function ImageSlider({
 
   const goNext = useCallback(() => {
     if (imageCount <= 1) return
-    setTrackIndex((current) => current + 1)
+    setTrackIndex((current) => Math.min(current + 1, imageCount + 1))
   }, [imageCount])
 
   const goPrev = useCallback(() => {
     if (imageCount <= 1) return
-    setTrackIndex((current) => current - 1)
+    setTrackIndex((current) => Math.max(current - 1, 0))
   }, [imageCount])
 
   useEffect(() => {
@@ -74,11 +71,18 @@ export default function ImageSlider({
   }, [images, imageCount])
 
   useEffect(() => {
-    if (!autoSlide || imageCount <= 1 || paused || !inView) return undefined
+    if (
+      !quality.background ||
+      !autoSlide ||
+      imageCount <= 1 ||
+      paused ||
+      !inView
+    )
+      return undefined
 
     const timer = setInterval(goNext, interval)
     return () => clearInterval(timer)
-  }, [autoSlide, imageCount, interval, paused, inView, goNext])
+  }, [quality, autoSlide, imageCount, interval, paused, inView, goNext])
 
   if (!imageCount) return null
 
@@ -149,15 +153,17 @@ export default function ImageSlider({
                 style={{ flex: `0 0 ${100 / slides.length}%` }}
                 aria-hidden={imageCount > 1 ? !isActiveSlide : false}
               >
-                <img
-                  src={src}
-                  alt={`${title} — screenshot ${((i - 1 + imageCount) % imageCount) + 1} of ${imageCount}`}
-                  className="image-slider__img"
-                  loading="eager"
-                  decoding="async"
-                  fetchPriority={isActiveSlide && inView ? 'high' : 'auto'}
-                  draggable={false}
-                />
+                {inView && Math.abs(i - trackIndex) <= 1 && (
+                  <img
+                    src={src}
+                    alt={`${title} — screenshot ${((i - 1 + imageCount) % imageCount) + 1} of ${imageCount}`}
+                    className="image-slider__img"
+                    loading="eager"
+                    decoding="async"
+                    fetchPriority={isActiveSlide && inView ? 'high' : 'auto'}
+                    draggable={false}
+                  />
+                )}
               </div>
             )
           })}

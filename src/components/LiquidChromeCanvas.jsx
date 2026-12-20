@@ -1,3 +1,4 @@
+import { frameMonitor } from '../utils/quality'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 
@@ -263,6 +264,7 @@ const PARTICLE_FRAGMENT = /* glsl */ `
 `
 
 export default function LiquidChromeCanvas({
+  quality,
   scrollProgressRef,
   scrollVelocityRef,
 }) {
@@ -280,14 +282,14 @@ export default function LiquidChromeCanvas({
     try {
       renderer = new THREE.WebGLRenderer({
         alpha: true,
-        antialias: true,
-        powerPreference: 'high-performance',
+        antialias: false,
+        powerPreference: 'default',
       })
     } catch {
       return undefined
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality.dpr))
     renderer.setSize(container.clientWidth, container.clientHeight)
     renderer.setClearColor(0x000000, 0)
     container.appendChild(renderer.domElement)
@@ -334,7 +336,7 @@ export default function LiquidChromeCanvas({
     )
     particleCamera.position.z = 4.6
 
-    const particleCount = 190
+    const particleCount = quality.name === 'high' ? 190 : 70
     const positions = new Float32Array(particleCount * 3)
     const scales = new Float32Array(particleCount)
     const phases = new Float32Array(particleCount)
@@ -351,7 +353,10 @@ export default function LiquidChromeCanvas({
     }
 
     const particleGeo = new THREE.BufferGeometry()
-    particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    particleGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(positions, 3),
+    )
     particleGeo.setAttribute('aScale', new THREE.BufferAttribute(scales, 1))
     particleGeo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1))
 
@@ -397,7 +402,7 @@ export default function LiquidChromeCanvas({
       if (!container) return
       const w = container.clientWidth
       const h = Math.max(container.clientHeight, 1)
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const dpr = Math.min(window.devicePixelRatio || 1, quality.dpr)
       renderer.setPixelRatio(dpr)
       renderer.setSize(w, h)
       metaballUniforms.uResolution.value.set(w * dpr, h * dpr)
@@ -413,8 +418,14 @@ export default function LiquidChromeCanvas({
     const startTime = performance.now() * 0.001
     let rafId = 0
 
-    const animate = () => {
+    const sample = frameMonitor(quality, quality.background)
+    let next = 0
+    const animate = (time = performance.now()) => {
       rafId = requestAnimationFrame(animate)
+      if (document.hidden || time < next - 1) return
+      const interval = 1000 / quality.background
+      next = Math.max(next + interval, time + interval * 0.5)
+      sample(time)
 
       const now = performance.now() * 0.001
       const elapsed = now - startTime
@@ -464,13 +475,9 @@ export default function LiquidChromeCanvas({
         container.removeChild(renderer.domElement)
       }
     }
-  }, [scrollProgressRef, scrollVelocityRef])
+  }, [quality, scrollProgressRef, scrollVelocityRef])
 
   return (
-    <div
-      ref={mountRef}
-      className="liquid-chrome-canvas"
-      aria-hidden="true"
-    />
+    <div ref={mountRef} className="liquid-chrome-canvas" aria-hidden="true" />
   )
 }
